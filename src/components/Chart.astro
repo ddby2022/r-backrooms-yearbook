@@ -88,7 +88,7 @@ const optionJson = JSON.stringify(option)
 
   {
     table && (
-      <div class="chart-table-wrap" id={`${id}-table`} hidden>
+      <div class="chart-table-wrap" id={`${id}-table`} tabindex="0" role="region" aria-label={`${title} 数据表`} hidden>
         <table class="data-table">
           <caption class="sr-only">{title}数据表</caption>
           <thead>

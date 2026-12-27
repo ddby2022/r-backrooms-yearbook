@@ -34,7 +34,9 @@ const currentPath = Astro.url.pathname;
     </button>
   </div>
 
-  <div class="mobile-menu" id="mobile-menu">
+</header>
+
+<div class="mobile-menu" id="mobile-menu" inert>
     <nav class="mobile-nav" aria-label="移动端导航">
       {
         NAV_ITEMS.map((item) => (
@@ -49,4 +51,3 @@ const currentPath = Astro.url.pathname;
       这份年鉴只呈现聚合数据、公开统计和页面索引。数据截至 2026 年 12 月 18 日 22:55（北京时间）。
     </p>
   </div>
-</header>

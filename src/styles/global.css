@@ -936,17 +936,21 @@ body.menu-open {
     position: fixed;
     z-index: 95;
     inset: 4.35rem 0 0;
-    overflow-y: auto;
+    overflow-y: hidden;
     padding: 1.2rem var(--page-gutter) 2rem;
+    width: 100%;
     background: var(--paper);
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     transform: translateY(-10px);
-    transition: opacity 180ms ease, transform 180ms ease;
+    transition: opacity 180ms ease, transform 180ms ease, visibility 180ms ease;
   }
 
   .mobile-menu.is-open {
+    overflow-y: auto;
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
     transform: translateY(0);
   }

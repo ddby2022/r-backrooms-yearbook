@@ -1,11 +1,17 @@
 const header = document.querySelector<HTMLElement>('.site-header');
 const navToggle = document.querySelector<HTMLButtonElement>('.nav-toggle');
 const mobileMenu = document.querySelector<HTMLElement>('.mobile-menu');
+const pageMain = document.querySelector<HTMLElement>('main');
+const pageFooter = document.querySelector<HTMLElement>('.site-footer');
 
 function setMenu(open: boolean) {
   if (!navToggle || !mobileMenu) return;
   navToggle.setAttribute('aria-expanded', String(open));
+  navToggle.setAttribute('aria-label', open ? '关闭导航菜单' : '打开导航菜单');
   mobileMenu.classList.toggle('is-open', open);
+  mobileMenu.toggleAttribute('inert', !open);
+  pageMain?.toggleAttribute('inert', open);
+  pageFooter?.toggleAttribute('inert', open);
   document.body.classList.toggle('menu-open', open);
 }
 
@@ -25,7 +31,7 @@ if (navToggle && mobileMenu) {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && navToggle.getAttribute('aria-expanded') === 'true') {
       setMenu(false);
       navToggle.focus();
     }
