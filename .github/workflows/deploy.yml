@@ -43,7 +43,7 @@ jobs:
         run: pnpm build
         env:
           SITE_URL: https://data.r-bkr.online
-          BASE_PATH: / }}
+          BASE_PATH: "/"
 
       - name: Upload build artifact
         uses: actions/upload-pages-artifact@v3
