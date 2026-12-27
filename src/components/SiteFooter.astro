@@ -1,0 +1,43 @@
+---
+import { NAV_ITEMS, SITE, url } from '../lib/site';
+---
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <span class="brand-mark" aria-hidden="true">R</span>
+        <h2 class="footer-title">从第一页，<br />到今天。</h2>
+        <p class="footer-copy">
+          一组从 2022 年 10 月 7 日开始的公开修订记录。<br />
+          数据截至 {SITE.snapshot} 22:55（北京时间）。
+        </p>
+      </div>
+
+      <div class="footer-links">
+        <div>
+          <p class="footer-label">章节</p>
+          {
+            NAV_ITEMS.slice(0, 4).map((item) => (
+              <a class="footer-link" href={url(item.href)}>{item.label}</a>
+            ))
+          }
+        </div>
+        <div>
+          <p class="footer-label">继续阅读</p>
+          {
+            NAV_ITEMS.slice(4).map((item) => (
+              <a class="footer-link" href={url(item.href)}>{item.label}</a>
+            ))
+          }
+          <a class="footer-link" href={SITE.siteUrl} target="_blank" rel="noreferrer">原始 Wikidot 站点 <span class="arrow-glyph" aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <span>R-THE BACKROOMS / DATA YEARBOOK 2022—2026</span>
+      <span>非官方数据年鉴 · 仅呈现公开统计与聚合数据</span>
+    </div>
+  </div>
+</footer>

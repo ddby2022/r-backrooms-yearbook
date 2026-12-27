@@ -1,0 +1,52 @@
+---
+import { NAV_ITEMS, isCurrentPath, url } from '../lib/site';
+
+const currentPath = Astro.url.pathname;
+---
+
+<header class="site-header" id="site-header">
+  <div class="container header-inner">
+    <a class="brand" href={url('/')}>
+      <span class="brand-mark" aria-hidden="true">R</span>
+      <span class="brand-copy">
+        <span class="brand-title">R-The Backrooms</span>
+        <span class="brand-subtitle">Data Yearbook · 2022—2026</span>
+      </span>
+      <span class="sr-only">数据年鉴首页</span>
+    </a>
+
+    <nav class="main-nav" aria-label="主导航">
+      {
+        NAV_ITEMS.map((item) => (
+          <a
+            class="nav-link"
+            href={url(item.href)}
+            aria-current={isCurrentPath(currentPath, url(item.href)) ? 'page' : undefined}
+          >
+            {item.label}
+          </a>
+        ))
+      }
+    </nav>
+
+    <button class="nav-toggle" type="button" aria-label="打开导航菜单" aria-expanded="false" aria-controls="mobile-menu">
+      <span class="nav-toggle__lines" aria-hidden="true"></span>
+    </button>
+  </div>
+
+  <div class="mobile-menu" id="mobile-menu">
+    <nav class="mobile-nav" aria-label="移动端导航">
+      {
+        NAV_ITEMS.map((item) => (
+          <a class="mobile-nav-link" href={url(item.href)}>
+            {item.label}
+            <span>{item.section} / {item.short}</span>
+          </a>
+        ))
+      }
+    </nav>
+    <p class="mobile-menu-note">
+      这份年鉴只呈现聚合数据、公开统计和页面索引。数据截至 2026 年 12 月 18 日 22:55（北京时间）。
+    </p>
+  </div>
+</header>

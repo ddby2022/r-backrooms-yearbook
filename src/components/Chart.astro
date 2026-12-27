@@ -1,0 +1,112 @@
+---
+interface Table {
+  columns: string[];
+  rows: Array<Array<string | number>>;
+}
+
+interface Props {
+  id: string;
+  title: string;
+  index?: string;
+  insight?: string;
+  option: Record<string, any>;
+  table?: Table;
+  note?: string;
+  height?: number;
+  dark?: boolean;
+  className?: string;
+  scale?: { low: string; high: string; colors: string[] };
+}
+
+const {
+  id,
+  title,
+  index,
+  insight,
+  option,
+  table,
+  note,
+  height = 360,
+  dark = false,
+  className = '',
+  scale,
+} = Astro.props;
+
+const optionJson = JSON.stringify(option)
+  .replace(/</g, '\\u003c')
+  .replace(/-->/g, '--\\u003e');
+---
+
+<section
+  class:list={['chart-panel', dark && 'chart-panel--dark', className]}
+  aria-labelledby={`${id}-title`}
+  data-chart-panel
+>
+  <header class="chart-header">
+    <div class="chart-heading">
+      {index && <span class="chart-index">{index}</span>}
+      <h3 class="chart-title" id={`${id}-title`}>{title}</h3>
+      {insight && <p class="chart-insight">{insight}</p>}
+    </div>
+    {
+      table && (
+        <div class="chart-actions">
+          <button
+            class="chart-data-toggle"
+            type="button"
+            data-chart-table-toggle
+            aria-controls={`${id}-table`}
+            aria-expanded="false"
+          >
+            数据表
+          </button>
+        </div>
+      )
+    }
+  </header>
+
+  <div
+    id={id}
+    class="chart-container"
+    style={`--chart-height:${height}px;--chart-height-mobile:${Math.max(250, Math.round(height * 0.78))}px`}
+    data-chart
+    data-option-id={id}
+    role="img"
+    aria-label={`${title}${insight ? `：${insight}` : ''}`}
+  ></div>
+  <script type="application/json" id={`${id}-option`} set:html={optionJson}></script>
+
+  {
+    scale && (
+      <div class="chart-scale" aria-hidden="true">
+        <span>{scale.low}</span>
+        <i style={`background:linear-gradient(90deg, ${scale.colors.join(', ')})`}></i>
+        <span>{scale.high}</span>
+      </div>
+    )
+  }
+
+  {
+    table && (
+      <div class="chart-table-wrap" id={`${id}-table`} hidden>
+        <table class="data-table">
+          <caption class="sr-only">{title}数据表</caption>
+          <thead>
+            <tr>
+              {table.columns.map((column) => <th scope="col">{column}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((row) => (
+              <tr>
+                {row.map((cell) => <td>{cell}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
+
+  {note && <p class="chart-footnote">{note}</p>}
+</section>

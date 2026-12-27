@@ -1,0 +1,617 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import Chart from '../components/Chart.astro';
+import yearbook from '../data/yearbook.json';
+import { SITE, url, formatNumber } from '../lib/site';
+import {
+  COLORS,
+  MONO_FONT,
+  CHART_FONT,
+  barSeries,
+  categoryAxis,
+  grid,
+  legend,
+  lineSeries,
+  valueAxis,
+  hexToRgba,
+} from '../lib/charts';
+
+const forum = yearbook.forum;
+const stats = forum.stats;
+const categories = forum.categories;
+const months = yearbook.timeline.months;
+const topThreads = forum.top_threads.slice(0, 10);
+const topPosters = forum.top_posters.slice(0, 10);
+const depthCounts = (forum as { depth_counts?: Array<{ depth: number; count: number }> }).depth_counts ?? [];
+const depthLabels = depthCounts.map((item) => (item.depth === 0 ? '顶层帖子' : `${item.depth} 级回复`));
+const peakPostMonth = months.reduce((best, month) => (month.forum_posts > best.forum_posts ? month : best), months[0]);
+const peakThreadMonth = months.reduce((best, month) => (month.forum_threads > best.forum_threads ? month : best), months[0]);
+
+const categoryOption = {
+  grid: grid({ left: 8, right: 34, top: 10, bottom: 8 }),
+  xAxis: valueAxis({
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9 },
+  }),
+  yAxis: {
+    type: 'category',
+    inverse: true,
+    data: categories.map((category) => category.title),
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: { color: COLORS.ink, fontFamily: CHART_FONT, fontSize: 10, margin: 12 },
+  },
+  series: [
+    {
+      name: '帖子数',
+      type: 'bar',
+      barWidth: 16,
+      data: categories.map((category, index) => ({
+        value: category.posts,
+        itemStyle: {
+          color: index === 0 ? COLORS.orange : hexToRgba(COLORS.green, index < 3 ? 0.9 : 0.5),
+          borderRadius: [0, 5, 5, 0],
+        },
+      })),
+      label: {
+        show: true,
+        position: 'right',
+        color: COLORS.muted,
+        fontFamily: MONO_FONT,
+        fontSize: 9,
+      },
+    },
+  ],
+};
+
+const categoryTable = {
+  columns: ['分类', '主题', '帖子', '有帖主题', '分类元数据主题'],
+  rows: categories.map((category) => [
+    category.title,
+    formatNumber(category.threads),
+    formatNumber(category.posts),
+    formatNumber(category.threads_with_posts),
+    formatNumber(category.meta_threads ?? 0),
+  ]),
+};
+
+const monthlyOption = {
+  grid: grid({ top: 56, right: 30, left: 14, bottom: 6 }),
+  legend: legend({ data: ['帖子', '新主题'], top: 4 }),
+  xAxis: categoryAxis(months.map((month) => month.label), {
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9, margin: 14, interval: 11 },
+  }),
+  yAxis: valueAxis({
+    name: '数量',
+    nameTextStyle: { color: COLORS.muted, fontSize: 10 },
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9 },
+  }),
+  series: [
+    barSeries('帖子', months.map((month) => month.forum_posts), {
+      barMaxWidth: 9,
+      itemStyle: { color: hexToRgba(COLORS.green, 0.8), borderRadius: [3, 3, 0, 0] },
+    }),
+    lineSeries('新主题', months.map((month) => month.forum_threads), {
+      lineStyle: { color: COLORS.orange, width: 1.8 },
+      itemStyle: { color: COLORS.orange },
+    }),
+  ],
+};
+
+const monthlyTable = {
+  columns: ['月份', '新主题', '帖子'],
+  rows: months.map((month) => [
+    month.label,
+    formatNumber(month.forum_threads),
+    formatNumber(month.forum_posts),
+  ]),
+};
+
+const depthOption = {
+  grid: grid({ top: 24, right: 12, left: 12, bottom: 10 }),
+  xAxis: categoryAxis(depthLabels, {
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9, margin: 12, interval: 0 },
+  }),
+  yAxis: valueAxis({
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9 },
+  }),
+  series: [
+    barSeries('帖子数', depthCounts.map((item) => item.count), {
+      barMaxWidth: 46,
+      itemStyle: { color: COLORS.ink, borderRadius: [4, 4, 0, 0] },
+      label: {
+        show: true,
+        position: 'top',
+        color: COLORS.muted,
+        fontFamily: MONO_FONT,
+        fontSize: 9,
+      },
+    }),
+  ],
+};
+
+const depthTable = {
+  columns: ['层级', '帖子数'],
+  rows: depthCounts.map((item, index) => [depthLabels[index], formatNumber(item.count)]),
+};
+---
+
+<BaseLayout
+  title="论坛 | R-The Backrooms 数据年鉴"
+  description="1,603 个主题、5,394 个帖子与 7,836 个 HTML 快照，回看 R-The Backrooms 论坛的讨论潮汐与回复结构。"
+>
+  <PageHero
+    index="04"
+    section="Forum"
+    title="论坛"
+    lede="页面记录作品，论坛记录站点如何被讨论、修订、争论和欢迎。它是一条更口语、更碎片的平行时间线。"
+    asideLabel="帖子"
+    asideValue={formatNumber(stats.posts)}
+    asideUnit="条"
+    asideNote={`${formatNumber(stats.threads)} 个主题中，${formatNumber(stats.threads_with_posts)} 个有帖子，${formatNumber(stats.empty_threads)} 个是空主题；共 ${formatNumber(stats.authors)} 位发帖者。`}
+  />
+
+  <section class="section section--tight">
+    <div class="container">
+      <dl class="forum-strip">
+        <div>
+          <dt>主题</dt>
+          <dd>{formatNumber(stats.threads)}</dd>
+        </div>
+        <div>
+          <dt>有帖主题</dt>
+          <dd>{formatNumber(stats.threads_with_posts)}</dd>
+        </div>
+        <div>
+          <dt>帖子</dt>
+          <dd>{formatNumber(stats.posts)}</dd>
+        </div>
+        <div>
+          <dt>发帖者</dt>
+          <dd>{formatNumber(stats.authors)}</dd>
+        </div>
+        <div>
+          <dt>归档 HTML</dt>
+          <dd>{formatNumber(stats.html_files)}</dd>
+        </div>
+      </dl>
+      <p class="forum-strip__note">
+        论坛正文以渲染后的 HTML 保存，而不是原始 Wiki 源码。{formatNumber(stats.threads_with_posts)} 个有帖主题全部有归档，{formatNumber(stats.empty_threads)} 个空主题只有元数据。
+      </p>
+    </div>
+  </section>
+
+  <section class="section section--tight section-rule">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">Categories</p>
+          <h2 class="section-title">讨论，<em>散落在哪里</em></h2>
+          <p class="section-copy">
+            从单页讨论、公告到新人报道。八个分类构成了站点的讨论地形。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <p>分类的“主题/帖子”数字来自实际归档文件；“分类元数据”是 Wikidot 返回的计数字段。</p>
+        </div>
+      </div>
+
+      <Chart
+        id="forum-categories"
+        index="01 / Categories"
+        title="每个分类里有多少帖子"
+        insight={`“单页讨论”包含 ${formatNumber(categories[0].posts)} 个帖子，占全站论坛帖子的 ${((categories[0].posts / stats.posts) * 100).toFixed(1)}%。它承载了几乎每一条页面讨论。`}
+        option={categoryOption}
+        table={categoryTable}
+        height={390}
+        note="单页讨论分类的元数据报告 2,145 个主题、4,327 个帖子，而当前归档中可枚举 1,204 个主题、4,227 个帖子；差额可能来自已删除或不可见的讨论串。其余七个分类完全一致。"
+      />
+    </div>
+  </section>
+
+  <section class="section section--tight">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">Conversation over time</p>
+          <h2 class="section-title">讨论的<em>潮汐与深度</em></h2>
+          <p class="section-copy">
+            {formatNumber(stats.nested_posts)} 个回复挂在 {formatNumber(stats.top_level_posts)} 个顶层帖子下面。回复并不只是数量，它还构成了讨论的层级。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <p>时间按北京时间统计；主题按创建时间、帖子按发帖时间归属月份。</p>
+        </div>
+      </div>
+
+      <div class="forum-charts">
+        <Chart
+          id="forum-monthly"
+          className="forum-chart-wide"
+          index="02 / Time"
+          title="每月的帖子与新主题"
+          insight={`帖子峰值在 ${peakPostMonth.label}（${formatNumber(peakPostMonth.forum_posts)} 条）；新主题峰值在 ${peakThreadMonth.label}（${formatNumber(peakThreadMonth.forum_threads)} 个）。`}
+          option={monthlyOption}
+          table={monthlyTable}
+          height={390}
+          note="2022 年从 10 月开始，2026 年截至 12 月 18 日。"
+        />
+
+        <Chart
+          id="reply-depth"
+          index="03 / Depth"
+          title="帖子在不同回复层级上的分布"
+          insight={`${formatNumber(stats.top_level_posts)} 个顶层帖子共引出 ${formatNumber(stats.nested_posts)} 个嵌套回复；最深的一条回复链达到 ${stats.max_depth} 级。`}
+          option={depthOption}
+          table={depthTable}
+          height={360}
+          note="顶层帖子为 0 级；被回复的帖子为 1 级，以此类推。"
+        />
+
+        <div class="forum-meta-panel">
+          <span class="small-label">Post history</span>
+          <h3>只有一部分帖子留下历史修订</h3>
+          <p>
+            {formatNumber(stats.posts)} 条帖子共对应 {formatNumber(stats.html_files)} 个 HTML 页面；
+            其中 {formatNumber(stats.posts_with_revisions)} 条帖子保存了历史修订，共 {formatNumber(stats.post_revision_entries)} 条修订记录。
+          </p>
+          <dl>
+            <div><dt>当前版本</dt><dd>{formatNumber(stats.posts)}</dd></div>
+            <div><dt>历史修订</dt><dd>{formatNumber(stats.post_revision_entries)}</dd></div>
+            <div><dt>有修订的帖子</dt><dd>{formatNumber(stats.posts_with_revisions)}</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight section-rule">
+    <div class="container">
+      <div class="forum-lists">
+        <div class="forum-list-card">
+          <div class="section-head section-head--compact">
+            <div class="section-head__title">
+              <p class="eyebrow">Most discussed</p>
+              <h2 class="section-title section-title--small">帖子最多的<em>讨论帖</em></h2>
+            </div>
+          </div>
+          <ol class="thread-list">
+            {
+              topThreads.map((thread, index) => (
+                <li>
+                  <span class="thread-list__index">{String(index + 1).padStart(2, '0')}</span>
+                  <div class="thread-list__main">
+                    <a href={thread.url} target="_blank" rel="noreferrer">{thread.title}</a>
+                    <small>{thread.category} · {thread.started_label}</small>
+                  </div>
+                  <div class="thread-list__meta">
+                    <strong>{formatNumber(thread.posts)}</strong>
+                    <span>帖子</span>
+                  </div>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+
+        <div class="forum-list-card forum-list-card--tint">
+          <div class="section-head section-head--compact">
+            <div class="section-head__title">
+              <p class="eyebrow">Most posts</p>
+              <h2 class="section-title section-title--small">发帖最多的<em>人</em></h2>
+            </div>
+          </div>
+          <ol class="poster-list">
+            {
+              topPosters.map((poster, index) => (
+                <li>
+                  <span class="poster-list__index">{String(index + 1).padStart(2, '0')}</span>
+                  <strong>{poster.name}</strong>
+                  <span class="poster-list__bar">
+                    <span style={`width:${(poster.count / topPosters[0].count) * 100}%`}></span>
+                  </span>
+                  <em>{formatNumber(poster.count)}</em>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+      </div>
+
+      <div class="section-tail">
+        <a class="arrow-link" href={url('/community/')}>继续看社区</a>
+        <a class="arrow-link" href={url('/media/')}>浏览附件资产</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .forum-strip {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    margin: 0;
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .forum-strip > div {
+    padding: 1.25rem 1.15rem 1.2rem 0;
+    border-right: 1px solid var(--line);
+  }
+
+  .forum-strip > div:not(:first-child) {
+    padding-left: 1.15rem;
+  }
+
+  .forum-strip > div:last-child {
+    border-right: 0;
+  }
+
+  .forum-strip dt {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  .forum-strip dd {
+    margin: 0.55rem 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(2rem, 3.5vw, 3.2rem);
+    font-weight: 450;
+    letter-spacing: -0.05em;
+    line-height: 0.88;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .forum-strip__note {
+    max-width: 78ch;
+    margin-top: 1.1rem;
+    color: var(--muted);
+    font-size: 0.69rem;
+    line-height: 1.7;
+  }
+
+  .forum-charts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .forum-charts > :global(.forum-chart-wide) {
+    grid-column: 1 / -1;
+  }
+
+  .forum-charts :global(.chart-panel) {
+    height: 100%;
+  }
+
+  .forum-meta-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(1.2rem, 2.4vw, 1.8rem);
+    border-radius: var(--radius);
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .forum-meta-panel .small-label {
+    color: rgba(251, 249, 243, 0.55);
+  }
+
+  .forum-meta-panel h3 {
+    max-width: 16ch;
+    margin-top: 1rem;
+    font-size: clamp(1.7rem, 2.8vw, 2.5rem);
+    line-height: 1;
+    letter-spacing: -0.05em;
+  }
+
+  .forum-meta-panel > p {
+    max-width: 38ch;
+    margin-top: 1.1rem;
+    color: rgba(251, 249, 243, 0.58);
+    font-size: 0.72rem;
+    line-height: 1.75;
+  }
+
+  .forum-meta-panel dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.8rem;
+    margin: 1.6rem 0 0;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(251, 249, 243, 0.14);
+  }
+
+  .forum-meta-panel dt {
+    color: rgba(251, 249, 243, 0.52);
+    font-size: 0.55rem;
+  }
+
+  .forum-meta-panel dd {
+    margin: 0.4rem 0 0;
+    font-family: var(--font-serif);
+    font-size: 1.7rem;
+    font-weight: 450;
+    line-height: 0.9;
+  }
+
+  .forum-lists {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 2rem;
+  }
+
+  .forum-list-card {
+    min-width: 0;
+  }
+
+  .forum-list-card--tint {
+    padding: 1rem 1.1rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: rgba(255, 253, 247, 0.32);
+  }
+
+  .section-head--compact {
+    margin-bottom: 1.2rem;
+  }
+
+  .section-title--small {
+    font-size: clamp(1.8rem, 3.2vw, 2.9rem);
+  }
+
+  .thread-list,
+  .poster-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .thread-list li {
+    display: grid;
+    grid-template-columns: 1.3rem minmax(0, 1fr) auto;
+    gap: 0.8rem;
+    align-items: center;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .thread-list__index,
+  .poster-list__index {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+  }
+
+  .thread-list__main {
+    min-width: 0;
+  }
+
+  .thread-list__main a {
+    display: block;
+    overflow: hidden;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 160ms ease;
+  }
+
+  .thread-list__main a:hover {
+    color: var(--orange);
+  }
+
+  .thread-list__main small {
+    display: block;
+    margin-top: 0.2rem;
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.47rem;
+  }
+
+  .thread-list__meta {
+    text-align: right;
+  }
+
+  .thread-list__meta strong {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 500;
+  }
+
+  .thread-list__meta span {
+    display: block;
+    margin-top: 0.1rem;
+    color: var(--muted-light);
+    font-size: 0.5rem;
+  }
+
+  .poster-list li {
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr) 4.2rem auto;
+    gap: 0.55rem;
+    align-items: center;
+    padding: 0.62rem 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .poster-list li strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.69rem;
+    font-weight: 600;
+  }
+
+  .poster-list__bar {
+    height: 0.2rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(23, 26, 21, 0.08);
+  }
+
+  .poster-list__bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--orange);
+  }
+
+  .poster-list li em {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    font-style: normal;
+  }
+
+  .section-tail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem 2.5rem;
+    margin-top: 2rem;
+    padding-top: 1rem;
+  }
+
+  @media (max-width: 1000px) {
+    .forum-lists {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 800px) {
+    .forum-charts {
+      grid-template-columns: 1fr;
+    }
+
+    .forum-charts > :global(.forum-chart-wide) {
+      grid-column: auto;
+    }
+
+    .forum-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .forum-strip > div,
+    .forum-strip > div:not(:first-child) {
+      padding: 1rem 0.9rem 1rem 0;
+    }
+
+    .forum-strip > div:nth-child(2n) {
+      padding-left: 0.9rem;
+      border-right: 0;
+    }
+
+    .forum-strip > div:last-child {
+      grid-column: 1 / -1;
+      border-right: 0;
+      border-top: 1px solid var(--line);
+      padding-left: 0;
+    }
+  }
+</style>

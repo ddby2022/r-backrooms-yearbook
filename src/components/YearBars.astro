@@ -1,0 +1,109 @@
+---
+interface MonthPoint {
+  label: string;
+  month: number;
+  revisions: number;
+  new_pages: number;
+}
+
+interface Props {
+  year: number;
+  months: MonthPoint[];
+  accent?: string;
+}
+
+const { year, months, accent = '#171a15' } = Astro.props;
+const width = 360;
+const height = 96;
+const left = 1;
+const right = 1;
+const top = 8;
+const baseline = 76;
+const plotHeight = baseline - top;
+const max = Math.max(...months.map((m) => m.revisions), 1);
+const step = (width - left - right) / Math.max(months.length, 1);
+const barWidth = Math.max(8, Math.min(18, step * 0.48));
+const bars = months.map((month, index) => {
+  const h = Math.max(1.5, (month.revisions / max) * plotHeight);
+  return {
+    month: month.month,
+    revisions: month.revisions,
+    newPages: month.new_pages,
+    x: left + index * step + (step - barWidth) / 2,
+    y: baseline - h,
+    h,
+    label: month.label,
+  };
+});
+const peak = months.reduce((best, month) => (month.revisions > best.revisions ? month : best), months[0]);
+---
+
+<figure class="year-bars" aria-label={`${year} 年月度修订数，峰值出现在 ${peak.label}，共 ${peak.revisions} 次修订。`}>
+  <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-hidden="true">
+    {[0.25, 0.5, 0.75, 1].map((tick) => (
+      <line
+        x1={left}
+        x2={width - right}
+        y1={baseline - plotHeight * tick}
+        y2={baseline - plotHeight * tick}
+        stroke="rgba(23,26,21,.09)"
+        stroke-width="1"
+        stroke-dasharray="2 5"
+      />
+    ))}
+    {bars.map((bar) => (
+      <rect
+        x={bar.x}
+        y={bar.y}
+        width={barWidth}
+        height={bar.h}
+        rx={barWidth / 2}
+        fill={bar.month === peak.month ? '#e8753b' : accent}
+        opacity={bar.month === peak.month ? 1 : 0.82}
+      />
+    ))}
+    <line x1={left} x2={width - right} y1={baseline} y2={baseline} stroke="rgba(23,26,21,.2)" stroke-width="1" />
+    {bars
+      .filter((_, index) => index % 3 === 0 || index === bars.length - 1)
+      .map((bar) => (
+        <text
+          x={bar.x + barWidth / 2}
+          y={baseline + 14}
+          text-anchor="middle"
+          fill="rgba(23,26,21,.45)"
+          font-family="'JetBrains Mono Variable', monospace"
+          font-size="7.5"
+        >
+          {String(bar.month).padStart(2, '0')}
+        </text>
+      ))}
+  </svg>
+  <figcaption>
+    <span>月度修订</span>
+    <span>峰值 {peak.label.slice(5)} · {peak.revisions} 次</span>
+  </figcaption>
+</figure>
+
+<style>
+  .year-bars {
+    margin: 0;
+  }
+
+  .year-bars svg {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .year-bars figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+    margin-top: -0.15rem;
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    letter-spacing: 0.02em;
+  }
+</style>

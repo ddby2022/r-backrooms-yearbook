@@ -1,0 +1,964 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Chart from '../components/Chart.astro';
+import HeroSkyline from '../components/HeroSkyline.astro';
+import yearbook from '../data/yearbook.json';
+import {
+  SITE,
+  url,
+  formatNumber,
+  compactNumber,
+} from '../lib/site';
+import {
+  COLORS,
+  areaStyle,
+  categoryAxis,
+  grid,
+  legend,
+  lineSeries,
+  valueAxis,
+} from '../lib/charts';
+
+const headline = yearbook.overview.headline;
+const timeline = yearbook.timeline;
+const months = timeline.months;
+const years = timeline.years;
+const content = yearbook.content;
+const community = yearbook.community;
+const forum = yearbook.forum;
+const media = yearbook.media;
+
+const peakMonth = timeline.peak_revision_month;
+const busiestYear = years.reduce((best, year) => (year.new_pages > best.new_pages ? year : best), years[0]);
+const revisionYear = years.reduce((best, year) => (year.revisions > best.revisions ? year : best), years[0]);
+const latestYear = years[years.length - 1];
+const firstMonth = months[0];
+
+const cumulativeOption = {
+  grid: grid({ top: 54, right: 24, left: 14, bottom: 6 }),
+  legend: legend({ data: ['累计页面', '累计修订'], top: 4 }),
+  xAxis: categoryAxis(months.map((month) => month.label), {
+    axisLabel: {
+      color: COLORS.muted,
+      fontFamily: '"JetBrains Mono Variable", monospace',
+      fontSize: 9,
+      margin: 14,
+      interval: 11,
+    },
+  }),
+  yAxis: [
+    valueAxis({
+      name: '页面',
+      nameTextStyle: { color: COLORS.muted, fontSize: 10, padding: [0, 0, 0, 0] },
+      axisLabel: { color: COLORS.muted, fontFamily: '"JetBrains Mono Variable", monospace', fontSize: 9 },
+    }),
+    valueAxis({
+      name: '修订',
+      nameTextStyle: { color: COLORS.muted, fontSize: 10 },
+      axisLabel: { color: COLORS.muted, fontFamily: '"JetBrains Mono Variable", monospace', fontSize: 9 },
+      splitLine: { show: false },
+    }),
+  ],
+  series: [
+    lineSeries('累计页面', months.map((month) => month.cumulative_pages), {
+      yAxisIndex: 0,
+      lineStyle: { color: COLORS.ink, width: 2.2 },
+      itemStyle: { color: COLORS.ink },
+      areaStyle: areaStyle(COLORS.ink, 0.08),
+    }),
+    lineSeries('累计修订', months.map((month) => month.cumulative_revisions), {
+      yAxisIndex: 1,
+      lineStyle: { color: COLORS.orange, width: 1.8 },
+      itemStyle: { color: COLORS.orange },
+      areaStyle: areaStyle(COLORS.orange, 0.04),
+    }),
+  ],
+};
+
+const cumulativeTable = {
+  columns: ['月份', '累计页面', '累计修订', '正文字符'],
+  rows: months.map((month) => [
+    month.label,
+    formatNumber(month.cumulative_pages),
+    formatNumber(month.cumulative_revisions),
+    formatNumber(month.chars_end),
+  ]),
+};
+
+const chapters = [
+  {
+    index: '01',
+    title: '站点年轮',
+    en: 'Timeline',
+    href: '/timeline/',
+    copy: '从 2022 年 10 月到 2026 年 12 月，站点每个月如何被写下来。',
+    stat: `${months.length} 个月 · ${formatNumber(years.length)} 个年份`,
+  },
+  {
+    index: '02',
+    title: '内容图谱',
+    en: 'Content',
+    href: '/content/',
+    copy: '命名空间、标签、页面长度与评分，构成这座站点真实的内容地形。',
+    stat: `${content.categories.length} 个命名空间 · ${content.tag_unique} 个标签`,
+  },
+  {
+    index: '03',
+    title: '社区',
+    en: 'Community',
+    href: '/community/',
+    copy: '谁在写，谁在投下赞成票，谁在深夜里留下一次修订。',
+    stat: `${headline.contributors} 位创作者 · ${formatNumber(community.votes.total)} 次投票`,
+  },
+  {
+    index: '04',
+    title: '论坛',
+    en: 'Forum',
+    href: '/forum/',
+    copy: '公告、草稿、讨论与新人报道——站点的另一条时间线。',
+    stat: `${formatNumber(forum.stats.threads)} 个主题 · ${formatNumber(forum.stats.posts)} 个帖子`,
+  },
+  {
+    index: '05',
+    title: '附件',
+    en: 'Media',
+    href: '/media/',
+    copy: '图片、视频、音频与版式文件，五年的视觉资产与空间账本。',
+    stat: `${formatNumber(media.totals.files)} 个文件 · ${(media.totals.bytes / 1_000_000).toFixed(1)} MB`,
+  },
+  {
+    index: '06',
+    title: '页面档案',
+    en: 'Archive',
+    href: '/pages/',
+    copy: '1,498 个页面的可检索索引。每个页面都有自己的一小段时间线。',
+    stat: `${formatNumber(headline.pages)} 个页面 · 全部可检索`,
+  },
+];
+---
+
+<BaseLayout>
+  <section class="home-hero">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow rise">R-The Backrooms 同人创作站 · Data Yearbook</p>
+        <h1 class="hero-title rise rise--2">
+          <span class="hero-title__line">一座站点的</span>
+          <span class="hero-title__line hero-title__line--second">
+            五年<span class="hero-title__highlight">生长史</span>
+          </span>
+        </h1>
+        <p class="hero-lede rise rise--3">
+          从 {SITE.start} 的第一条修订，到 2026 年 12 月 18 日的第 {formatNumber(headline.revisions)} 次落笔。
+          我们把 {formatNumber(headline.pages)} 个页面、{formatNumber(headline.forum_posts)} 条讨论和 {formatNumber(headline.files)} 个附件，
+          整理成一份可以翻看的站点年鉴。
+        </p>
+        <div class="hero-actions rise rise--4">
+          <a class="button" href={url('/timeline/')}>打开站点年轮 <span aria-hidden="true">↓</span></a>
+          <a class="arrow-link" href={url('/method/')}>数据如何统计</a>
+        </div>
+        <div class="hero-snapshot rise rise--4">
+          <span class="pill"><span class="pill__dot"></span> 数据快照 {SITE.snapshot} 22:55</span>
+          <span class="hero-snapshot__note">公开修订记录 · 北京时间</span>
+        </div>
+      </div>
+
+      <div class="hero-art rise rise--3">
+        <HeroSkyline months={months} totalRevisions={headline.revisions} peak={peakMonth} />
+      </div>
+    </div>
+
+    <div class="container">
+      <dl class="stats-strip">
+        <div class="stat">
+          <dt>归档页面</dt>
+          <dd>{formatNumber(headline.pages)}<span class="stat-unit">页</span></dd>
+        </div>
+        <div class="stat">
+          <dt>修订记录</dt>
+          <dd>{formatNumber(headline.revisions)}<span class="stat-unit">次</span></dd>
+        </div>
+        <div class="stat">
+          <dt>创作者</dt>
+          <dd>{formatNumber(headline.contributors)}<span class="stat-unit">位</span></dd>
+        </div>
+        <div class="stat">
+          <dt>正文字符</dt>
+          <dd>{compactNumber(headline.characters, 1).replace(' 万', '')}<span class="stat-unit">万字符</span></dd>
+        </div>
+        <div class="stat">
+          <dt>论坛帖子</dt>
+          <dd>{formatNumber(headline.forum_posts)}<span class="stat-unit">条</span></dd>
+        </div>
+        <div class="stat">
+          <dt>附件</dt>
+          <dd>{formatNumber(headline.files)}<span class="stat-unit">个</span></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="section years-section section-rule">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">Five chapters</p>
+          <h2 class="section-title">五个年份，<em>五次不同的生长</em></h2>
+          <p class="section-copy">
+            2022 年的最后三个月，站点一口气长出 291 个页面；2023 年又写下 11,693 次修订。
+            每一年都有自己的速度和形状。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <a class="arrow-link" href={url('/timeline/')}>查看完整时间线</a>
+          <p class="section-head__note">2022 与 2026 为部分年份；2026 年数据截至 12 月 18 日。</p>
+        </div>
+      </div>
+
+      <div class="year-rail">
+        {
+          years.map((year, index) => (
+            <a class="year-tile" href={url(`/timeline/#year-${year.year}`)}>
+              <div class="year-tile__top">
+                <span class="year-tile__index">{String(index + 1).padStart(2, '0')}</span>
+                {year.partial && <span class="chip">部分年份</span>}
+              </div>
+              <strong class="year-tile__year">{year.year}</strong>
+              <span class="year-tile__months">
+                {year.year === 2022 ? 'OCT — DEC' : year.year === 2026 ? 'JAN — DEC 18' : 'JAN — DEC'}
+              </span>
+              <dl class="year-tile__stats">
+                <div>
+                  <dt>新增页面</dt>
+                  <dd>{formatNumber(year.new_pages)}</dd>
+                </div>
+                <div>
+                  <dt>修订</dt>
+                  <dd>{formatNumber(year.revisions)}</dd>
+                </div>
+                <div>
+                  <dt>活跃编辑</dt>
+                  <dd>{formatNumber(year.active_editors)}</dd>
+                </div>
+              </dl>
+              <span class="year-tile__footer">
+                {year.top_editor ? year.top_editor.name : '—'}
+                <span class="arrow-glyph" aria-hidden="true">↗</span>
+              </span>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="section growth-section">
+    <div class="container growth-layout">
+      <div class="growth-chart">
+        <Chart
+          id="growth-curve"
+          index="01 / Growth"
+          title="从 47 页，到 1,498 页"
+          insight={`第 1,000 个页面出现在 2023 年 9 月；第 20,000 次修订出现在 2026 年 8 月。站点在 2023 年完成了一次陡峭的增长。`}
+          option={cumulativeOption}
+          table={cumulativeTable}
+          height={390}
+          note="累计页面数按每个页面的首次修订日期计算；累计修订数包含全部 21,301 条修订。2026 年 12 月数据截至 18 日。"
+        />
+      </div>
+
+      <aside class="growth-notes" aria-label="年度增长侧写">
+        <div class="growth-note">
+          <span class="growth-note__index">01</span>
+          <span class="small-label">新增页面最多的年份</span>
+          <strong class="growth-note__value">{busiestYear.year}</strong>
+          <p>{formatNumber(busiestYear.new_pages)} 个新页面，占全站 {((busiestYear.new_pages / headline.pages) * 100).toFixed(1)}%。</p>
+        </div>
+        <div class="growth-note">
+          <span class="growth-note__index">02</span>
+          <span class="small-label">单月修订峰值</span>
+          <strong class="growth-note__value">{peakMonth?.label ?? '—'}</strong>
+          <p>{formatNumber(peakMonth?.revisions ?? 0)} 次修订；随后的 2023 年全年有 {formatNumber(revisionYear.revisions)} 次修订。</p>
+        </div>
+        <div class="growth-note growth-note--last">
+          <span class="growth-note__index">03</span>
+          <span class="small-label">最近一年</span>
+          <strong class="growth-note__value">{latestYear.year}</strong>
+          <p>{formatNumber(latestYear.new_pages)} 个新页面、{formatNumber(latestYear.revisions)} 次修订，{formatNumber(latestYear.active_editors)} 位活跃编辑。</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="section directory-section section-rule">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">Contents</p>
+          <h2 class="section-title">继续翻看，<em>更多切面</em></h2>
+          <p class="section-copy">
+            时间是一条线索，但站点不只由时间构成。内容、作者、讨论与文件，让同一段历史有了不同的读法。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <p>本页是总览。范围为 2022—2026 年的公开归档，不包含未归档的文章全文与用户隐私字段。</p>
+        </div>
+      </div>
+
+      <div class="chapter-grid">
+        {
+          chapters.map((chapter) => (
+            <a class="chapter-card" href={url(chapter.href)}>
+              <div class="chapter-card__top">
+                <span class="chapter-card__index">{chapter.index}</span>
+                <span class="chapter-card__en">{chapter.en}</span>
+              </div>
+              <h3>{chapter.title}</h3>
+              <p>{chapter.copy}</p>
+              <div class="chapter-card__bottom">
+                <span>{chapter.stat}</span>
+                <span class="chapter-card__arrow arrow-glyph" aria-hidden="true">→</span>
+              </div>
+            </a>
+          ))
+        }
+      </div>
+
+      <div class="section-tail">
+        <a class="arrow-link" href={url('/method/')}>数据口径、覆盖范围与已知缺口</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="closing">
+    <div class="container closing__inner">
+      <p class="eyebrow">Next chapter</p>
+      <h2>这份年鉴停在<br /><span>2026.12.18</span>。</h2>
+      <p class="closing__copy">站点没有。下一章，仍然写在 Wikidot 上。</p>
+      <div class="closing__actions">
+        <a class="button button--lime" href={SITE.siteUrl} target="_blank" rel="noreferrer">前往原始站点 <span class="arrow-glyph" aria-hidden="true">↗</span></a>
+        <a class="arrow-link closing__link" href={url('/method/')}>读一遍数据说明</a>
+      </div>
+    </div>
+    <span class="closing__year" aria-hidden="true">2027</span>
+  </section>
+</BaseLayout>
+
+<style>
+  .home-hero {
+    padding-top: clamp(2.4rem, 4.4vw, 4.6rem);
+    padding-bottom: clamp(2.8rem, 5vw, 5rem);
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+    gap: clamp(2.2rem, 5vw, 5.5rem);
+    align-items: center;
+  }
+
+  .hero-copy {
+    padding-block: 1.2rem 0.4rem;
+  }
+
+  .hero-title {
+    margin-top: 1.9rem;
+    font-size: clamp(2.9rem, 6.4vw, 6.2rem);
+    font-weight: 760;
+    letter-spacing: -0.075em;
+    line-height: 0.98;
+  }
+
+  .hero-title__line {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+  }
+
+  .hero-title__line--second {
+    padding-left: clamp(0rem, 4vw, 4.6rem);
+    white-space: nowrap;
+  }
+
+  .hero-title__highlight {
+    display: inline-block;
+    margin-left: 0.06em;
+    padding: 0 0.09em 0.015em;
+    border-radius: 0.035em;
+    background: var(--acid);
+    color: var(--ink);
+    transform: rotate(-1.2deg);
+    transform-origin: left bottom;
+  }
+
+  .hero-lede {
+    max-width: 48ch;
+    margin-top: 2.2rem;
+    color: var(--ink-soft);
+    font-size: clamp(0.96rem, 1.2vw, 1.08rem);
+    line-height: 1.9;
+  }
+
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.4rem;
+    margin-top: 2rem;
+  }
+
+  .hero-snapshot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    margin-top: 2.4rem;
+  }
+
+  .hero-snapshot__note {
+    color: var(--muted);
+    font-size: 0.71rem;
+  }
+
+  .hero-art {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    padding-top: 1.4rem;
+  }
+
+  .stats-strip {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    margin: clamp(2.6rem, 5vw, 4.8rem) 0 0;
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .stat {
+    padding: 1.25rem clamp(0.7rem, 1.4vw, 1.4rem) 1.15rem 0;
+    border-right: 1px solid var(--line);
+  }
+
+  .stat:not(:first-child) {
+    padding-left: clamp(0.7rem, 1.4vw, 1.4rem);
+  }
+
+  .stat:last-child {
+    border-right: 0;
+  }
+
+  .stat dt {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .stat dd {
+    margin: 0.55rem 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(2rem, 3.5vw, 3.2rem);
+    font-weight: 500;
+    letter-spacing: -0.055em;
+    line-height: 0.92;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .stat-unit {
+    display: block;
+    margin-top: 0.4rem;
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    letter-spacing: 0;
+    white-space: normal;
+  }
+
+  .section-head__note {
+    margin-top: 1rem;
+    color: var(--muted-light);
+    font-size: 0.69rem;
+    line-height: 1.65;
+  }
+
+  .years-section {
+    padding-top: clamp(2.2rem, 4vw, 3.4rem);
+  }
+
+  .year-rail {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+
+  .year-tile {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    padding: 0.9rem 1rem 0.95rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: rgba(255, 253, 247, 0.42);
+    transition: transform 180ms ease, background 180ms ease, border-color 180ms ease;
+  }
+
+  .year-tile:hover {
+    border-color: var(--line-strong);
+    background: var(--surface);
+    transform: translateY(-3px);
+  }
+
+  .year-tile__top {
+    display: flex;
+    min-height: 1.55rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .year-tile__index {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.57rem;
+    letter-spacing: 0.1em;
+  }
+
+  .year-tile .chip {
+    padding: 0.15rem 0.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.49rem;
+    letter-spacing: 0.02em;
+  }
+
+  .year-tile__year {
+    display: block;
+    margin-top: 0.65rem;
+    font-family: var(--font-serif);
+    font-size: clamp(2.7rem, 4.3vw, 4.1rem);
+    font-weight: 450;
+    letter-spacing: -0.06em;
+    line-height: 0.82;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .year-tile__months {
+    display: block;
+    margin-top: 0.6rem;
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    letter-spacing: 0.05em;
+  }
+
+  .year-tile__stats {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.38rem;
+    margin: 1.3rem 0 0;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .year-tile__stats div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .year-tile__stats dt {
+    color: var(--muted);
+    font-size: 0.65rem;
+  }
+
+  .year-tile__stats dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .year-tile__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    margin-top: 1rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--line);
+    color: var(--ink-soft);
+    font-size: 0.6rem;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .year-tile__footer span {
+    color: var(--orange);
+  }
+
+  .growth-section {
+    padding-top: 0;
+  }
+
+  .growth-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(260px, 0.5fr);
+    gap: 1.2rem;
+    align-items: stretch;
+  }
+
+  .growth-chart {
+    min-width: 0;
+  }
+
+  .growth-chart :global(.chart-panel) {
+    height: 100%;
+  }
+
+  .growth-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .growth-note {
+    position: relative;
+    flex: 1;
+    padding: 1.2rem 1.25rem 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: rgba(255, 253, 247, 0.36);
+  }
+
+  .growth-note--last {
+    background: rgba(216, 242, 79, 0.23);
+    border-color: rgba(142, 170, 24, 0.25);
+  }
+
+  .growth-note__index {
+    position: absolute;
+    top: 1rem;
+    right: 1.15rem;
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+  }
+
+  .growth-note__value {
+    display: block;
+    margin-top: 0.15rem;
+    font-family: var(--font-serif);
+    font-size: clamp(2.8rem, 4.4vw, 4rem);
+    font-weight: 450;
+    letter-spacing: -0.06em;
+    line-height: 0.86;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .growth-note p {
+    max-width: 27ch;
+    margin-top: 1rem;
+    color: var(--muted);
+    font-size: 0.73rem;
+    line-height: 1.7;
+  }
+
+  .chapter-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem;
+  }
+
+  .chapter-card {
+    display: flex;
+    min-height: 18rem;
+    flex-direction: column;
+    padding: 1.2rem 1.25rem 1.05rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: rgba(255, 253, 247, 0.38);
+    transition: background 180ms ease, border-color 180ms ease, transform 180ms ease;
+  }
+
+  .chapter-card:hover {
+    border-color: var(--line-strong);
+    background: var(--surface);
+    transform: translateY(-3px);
+  }
+
+  .chapter-card__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .chapter-card__index {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+  }
+
+  .chapter-card__en {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.53rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  .chapter-card h3 {
+    margin-top: 2.1rem;
+    font-size: clamp(1.55rem, 2.4vw, 2.2rem);
+    letter-spacing: -0.055em;
+    line-height: 1;
+  }
+
+  .chapter-card p {
+    max-width: 31ch;
+    margin-top: 0.8rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.75;
+  }
+
+  .chapter-card__bottom {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: auto;
+    padding-top: 1.2rem;
+    color: var(--ink-soft);
+    font-family: var(--font-mono);
+    font-size: 0.57rem;
+    line-height: 1.55;
+  }
+
+  .chapter-card__arrow {
+    flex: 0 0 auto;
+    font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols", sans-serif;
+    font-size: 1.12rem;
+    color: var(--orange);
+    transition: transform 180ms ease;
+  }
+
+  .chapter-card:hover .chapter-card__arrow {
+    transform: translateX(4px);
+  }
+
+  .section-tail {
+    margin-top: 2.2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .closing {
+    position: relative;
+    overflow: hidden;
+    margin-top: clamp(2rem, 4vw, 4rem);
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .closing::after {
+    position: absolute;
+    top: 0;
+    right: 15%;
+    width: 1px;
+    height: 100%;
+    background: rgba(251, 249, 243, 0.1);
+    content: "";
+    box-shadow: 0 0 0 1px rgba(251, 249, 243, 0.08), 0 0 0 1px rgba(251, 249, 243, 0.08);
+  }
+
+  .closing__inner {
+    position: relative;
+    z-index: 1;
+    padding-block: clamp(4rem, 8vw, 7.5rem);
+  }
+
+  .closing .eyebrow {
+    color: rgba(251, 249, 243, 0.55);
+  }
+
+  .closing h2 {
+    max-width: 12ch;
+    margin-top: 1.1rem;
+    font-size: clamp(2.6rem, 6vw, 6rem);
+    font-weight: 700;
+    letter-spacing: -0.065em;
+    line-height: 0.91;
+  }
+
+  .closing h2 span {
+    color: var(--acid);
+    font-family: var(--font-serif);
+    font-weight: 450;
+    letter-spacing: -0.045em;
+  }
+
+  .closing__copy {
+    max-width: 31ch;
+    margin-top: 1.4rem;
+    color: rgba(251, 249, 243, 0.58);
+    font-size: 0.9rem;
+    line-height: 1.8;
+  }
+
+  .closing__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.4rem;
+    margin-top: 2rem;
+  }
+
+  .closing__link {
+    color: var(--paper);
+  }
+
+  .closing__year {
+    position: absolute;
+    right: -0.04em;
+    bottom: -0.18em;
+    color: rgba(251, 249, 243, 0.055);
+    font-family: var(--font-serif);
+    font-size: clamp(16rem, 36vw, 34rem);
+    font-weight: 400;
+    letter-spacing: -0.09em;
+    line-height: 0.7;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  @media (max-width: 1060px) {
+    .hero-grid {
+      grid-template-columns: 1fr;
+      gap: 2.4rem;
+    }
+
+    .hero-art {
+      max-width: 720px;
+      padding-top: 0;
+    }
+
+    .growth-layout {
+      grid-template-columns: 1fr;
+    }
+
+    .growth-notes {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .growth-note p {
+      max-width: 36ch;
+    }
+
+    .chapter-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 900px) {
+    .year-rail {
+      display: flex;
+      width: calc(100% + var(--page-gutter) * 2);
+      margin-inline: calc(var(--page-gutter) * -1);
+      padding: 0 var(--page-gutter) 0.8rem;
+      gap: 0.75rem;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+    }
+
+    .year-rail::-webkit-scrollbar {
+      display: none;
+    }
+
+    .year-tile {
+      flex: 0 0 min(72vw, 17rem);
+      scroll-snap-align: start;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .home-hero {
+      padding-top: 1.6rem;
+    }
+
+    .hero-title {
+      font-size: clamp(3rem, 14vw, 5rem);
+    }
+
+    .hero-title__line--second {
+      padding-left: 0;
+    }
+
+    .hero-actions {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 1.1rem;
+    }
+
+    .years-section .section-title {
+      font-size: clamp(1.6rem, 7vw, 2.4rem);
+    }
+
+    .stats-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .stat,
+    .stat:not(:first-child) {
+      padding: 1rem 0.8rem 1rem 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .stat:nth-child(2n) {
+      padding-right: 0;
+      padding-left: 0.8rem;
+      border-right: 0;
+    }
+
+    .stat:nth-child(2n + 1) {
+      border-right: 1px solid var(--line);
+    }
+
+    .stat:nth-last-child(-n + 2) {
+      border-bottom: 0;
+    }
+
+    .stat dd {
+      font-size: 2.25rem;
+    }
+
+    .growth-notes {
+      grid-template-columns: 1fr;
+    }
+
+    .chapter-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .chapter-card {
+      min-height: 15rem;
+    }
+
+    .closing::after {
+      display: none;
+    }
+  }
+
+  @media (max-width: 400px) {
+    .hero-title {
+      font-size: 2.85rem;
+    }
+  }
+</style>

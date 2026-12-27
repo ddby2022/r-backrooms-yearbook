@@ -1,0 +1,584 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import Chart from '../components/Chart.astro';
+import yearbook from '../data/yearbook.json';
+import { url, formatNumber, compactNumber } from '../lib/site';
+import {
+  COLORS,
+  MONO_FONT,
+  CHART_FONT,
+  barSeries,
+  categoryAxis,
+  grid,
+  valueAxis,
+} from '../lib/charts';
+
+const media = yearbook.media;
+const totals = media.totals;
+const types = media.types.filter((type) => type.count > 0);
+const largest = media.largest.slice(0, 10);
+const topPages = media.top_pages.slice(0, 8);
+const duplicates = media.duplicates.slice(0, 5);
+const byYear = media.by_year;
+const peakYear = byYear.reduce((best, year) => (year.count > best.count ? year : best), byYear[0]);
+const imageType = media.types.find((type) => type.key === 'image');
+const videoType = media.types.find((type) => type.key === 'video');
+const audioType = media.types.find((type) => type.key === 'audio');
+const filesMb = totals.bytes / 1_000_000;
+const duplicateShare = (totals.duplicate_waste / totals.bytes) * 100;
+
+function mb(bytes: number): string {
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+const treemapData = types.map((type) => ({
+  name: `${type.label}\n${formatNumber(type.count)} 个 · ${mb(type.bytes)}`,
+  value: type.bytes / 1_000_000,
+  itemStyle: { color: type.key === 'image' ? COLORS.orange : type.key === 'video' ? COLORS.ink : type.key === 'audio' ? COLORS.green : type.key === 'css' ? COLORS.blue : type.key === 'text' ? COLORS.plum : COLORS.teal },
+}));
+
+const treemapOption = {
+  tooltip: { trigger: 'item', formatter: '{b}' },
+  series: [
+    {
+      type: 'treemap',
+      width: '100%',
+      height: '100%',
+      roam: false,
+      nodeClick: false,
+      breadcrumb: { show: false },
+      label: {
+        show: true,
+        formatter: '{b}',
+        color: '#fffdf7',
+        fontFamily: CHART_FONT,
+        fontSize: 11,
+        lineHeight: 17,
+      },
+      upperLabel: { show: false },
+      itemStyle: { borderColor: '#f3f0e7', borderWidth: 3, gapWidth: 2, borderRadius: 6 },
+      levels: [{ itemStyle: { borderWidth: 3, gapWidth: 2 } }],
+      data: treemapData,
+    },
+  ],
+};
+
+const typesTable = {
+  columns: ['类型', '文件数', '大小', '占比'],
+  rows: types.map((type) => [
+    type.label,
+    formatNumber(type.count),
+    mb(type.bytes),
+    `${((type.bytes / totals.bytes) * 100).toFixed(1)}%`,
+  ]),
+};
+
+const yearOption = {
+  grid: grid({ top: 22, right: 12, left: 12, bottom: 8 }),
+  xAxis: categoryAxis(byYear.map((year) => String(year.year)), {
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9, margin: 12, interval: 0 },
+  }),
+  yAxis: valueAxis({
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9 },
+  }),
+  series: [
+    barSeries('上传文件', byYear.map((year) => year.count), {
+      barMaxWidth: 38,
+      itemStyle: { color: COLORS.ink, borderRadius: [4, 4, 0, 0] },
+      label: {
+        show: true,
+        position: 'top',
+        color: COLORS.muted,
+        fontFamily: MONO_FONT,
+        fontSize: 9,
+      },
+    }),
+  ],
+};
+
+const yearTable = {
+  columns: ['年份', '文件数', '体积'],
+  rows: byYear.map((year) => [String(year.year), formatNumber(year.count), mb(year.bytes)]),
+};
+---
+
+<BaseLayout
+  title="附件资产 | R-The Backrooms 数据年鉴"
+  description="339 个附件、443.1 MB 与 79.1 MB 重复占用，查看 R-The Backrooms 的图片、音频、视频与版式资产。"
+>
+  <PageHero
+    index="05"
+    section="Media"
+    title="附件资产"
+    lede="图片、视频、音频和版式文件，是页面之外的另一层内容。339 个附件保存了站点五年里的视觉、声音与代码资产。"
+    asideLabel="附件总量"
+    asideValue={filesMb.toFixed(1)}
+    asideUnit="MB"
+    asideNote={`${formatNumber(totals.files)} 个文件，来自页面中当前引用的附件；原始归档不包含旧版文件。`}
+  />
+
+  <section class="section section--tight">
+    <div class="container">
+      <div class="media-strip">
+        <div>
+          <span>文件数</span>
+          <strong>{formatNumber(totals.files)}</strong>
+        </div>
+        <div>
+          <span>图片</span>
+          <strong>{formatNumber(imageType?.count ?? 0)}</strong>
+        </div>
+        <div>
+          <span>视频</span>
+          <strong>{formatNumber(videoType?.count ?? 0)}</strong>
+        </div>
+        <div>
+          <span>音频</span>
+          <strong>{formatNumber(audioType?.count ?? 0)}</strong>
+        </div>
+        <div>
+          <span>重复占用</span>
+          <strong>{mb(totals.duplicate_waste)}</strong>
+        </div>
+      </div>
+      <p class="media-strip__note">
+        重复占用来自内容完全相同的文件组：{formatNumber(totals.duplicate_groups)} 组、{formatNumber(totals.duplicate_files)} 个文件，占附件总大小的 {duplicateShare.toFixed(1)}%。
+      </p>
+    </div>
+  </section>
+
+  <section class="section section--tight section-rule">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">What is stored</p>
+          <h2 class="section-title">五年的附件，<em>长什么样</em></h2>
+          <p class="section-copy">
+            图片和视频占据了绝大部分空间，但文件数量上，图片才是站点的日常语言。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <p>类型按实际 MIME 与文件内容分类；4 个 WebP 在 Wikidot 元数据中被标记为二进制文件。</p>
+        </div>
+      </div>
+
+      <div class="media-grid">
+        <Chart
+          id="media-types"
+          index="01 / Types"
+          title="附件类型与体积"
+          insight={`${videoType?.count ?? 0} 个视频占了 ${mb(videoType?.bytes ?? 0)}，接近全部附件的一半；图片则以 ${formatNumber(imageType?.count ?? 0)} 个文件构成数量上的主体。`}
+          option={treemapOption}
+          table={typesTable}
+          height={430}
+          note="数字使用十进制 MB（1 MB = 1,000,000 字节）；占比按各类型的总字节计算。"
+        />
+
+        <Chart
+          id="media-years"
+          index="02 / Years"
+          title="附件上传的年份分布"
+          insight={`${peakYear.year} 年上传了 ${formatNumber(peakYear.count)} 个文件，是上传数量最多的一年。`}
+          option={yearOption}
+          table={yearTable}
+          height={430}
+          note="按文件元数据中的上传时间归属年份；2022 与 2026 为部分年份。"
+        />
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight">
+    <div class="container">
+      <div class="media-lists">
+        <div class="media-list-card">
+          <div class="section-head section-head--compact">
+            <div class="section-head__title">
+              <p class="eyebrow">Largest</p>
+              <h2 class="section-title section-title--small">最大的<em>十个附件</em></h2>
+            </div>
+          </div>
+          <ol class="file-list">
+            {
+              largest.map((file, index) => (
+                <li>
+                  <span class="file-list__index">{String(index + 1).padStart(2, '0')}</span>
+                  <div class="file-list__main">
+                    <strong>{file.name}</strong>
+                    <a href={url(`/pages/${file.page_id}/`)}>{file.page_title}</a>
+                  </div>
+                  <span class="file-list__size">{mb(file.bytes)}</span>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+
+        <div class="media-list-card media-list-card--duplicates">
+          <div class="section-head section-head--compact">
+            <div class="section-head__title">
+              <p class="eyebrow">Duplicates</p>
+              <h2 class="section-title section-title--small">内容相同的<em>重复文件</em></h2>
+            </div>
+          </div>
+          <div class="duplicate-summary">
+            <strong>{mb(totals.duplicate_waste)}</strong>
+            <span>理论上可通过去重节省的字节</span>
+          </div>
+          <ol class="duplicate-list">
+            {
+              duplicates.map((group) => (
+                <li>
+                  <div>
+                    <strong>{formatNumber(group.count)} 份相同文件</strong>
+                    <span>{group.files[0]?.page_title} / {group.files[0]?.name}</span>
+                  </div>
+                  <em>{mb(group.waste)}</em>
+                </li>
+              ))
+            }
+          </ol>
+          <p class="media-list-note">先去重再迁移，可以让站点仓库更轻；但需要先确认页面引用的是哪一个文件 ID。</p>
+        </div>
+      </div>
+
+      <div class="media-pages">
+        <div class="section-head section-head--compact">
+          <div class="section-head__title">
+            <p class="eyebrow">Where they live</p>
+            <h2 class="section-title section-title--small">附件最多的<em>页面</em></h2>
+          </div>
+        </div>
+        <div class="page-file-grid">
+          {
+            topPages.map((page, index) => (
+              <a class="page-file-card" href={url(`/pages/${page.page_id}/`)}>
+                <span class="page-file-card__index">{String(index + 1).padStart(2, '0')}</span>
+                <strong>{page.title}</strong>
+                <span>{formatNumber(page.files)} 个文件 · {mb(page.bytes)}</span>
+              </a>
+            ))
+          }
+        </div>
+      </div>
+
+      <div class="section-tail">
+        <a class="arrow-link" href={url('/method/')}>查看数据口径与文件命名说明</a>
+        <a class="arrow-link" href={url('/pages/')}>检索页面档案</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .media-strip {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .media-strip > div {
+    padding: 1.25rem 1.15rem 1.2rem 0;
+    border-right: 1px solid var(--line);
+  }
+
+  .media-strip > div:not(:first-child) {
+    padding-left: 1.15rem;
+  }
+
+  .media-strip > div:last-child {
+    border-right: 0;
+  }
+
+  .media-strip span {
+    display: block;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  .media-strip strong {
+    display: block;
+    margin-top: 0.55rem;
+    font-family: var(--font-serif);
+    font-size: clamp(2rem, 3.5vw, 3.2rem);
+    font-weight: 450;
+    letter-spacing: -0.05em;
+    line-height: 0.88;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .media-strip__note {
+    max-width: 78ch;
+    margin-top: 1.1rem;
+    color: var(--muted);
+    font-size: 0.69rem;
+    line-height: 1.7;
+  }
+
+  .media-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .media-grid :global(.chart-panel) {
+    height: 100%;
+  }
+
+  .media-lists {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+    gap: 2rem;
+  }
+
+  .media-list-card {
+    min-width: 0;
+  }
+
+  .media-list-card--duplicates {
+    padding: 1rem 1.1rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: rgba(255, 253, 247, 0.34);
+  }
+
+  .section-head--compact {
+    margin-bottom: 1.2rem;
+  }
+
+  .section-title--small {
+    font-size: clamp(1.8rem, 3.2vw, 2.9rem);
+  }
+
+  .file-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .file-list li {
+    display: grid;
+    grid-template-columns: 1.35rem minmax(0, 1fr) auto;
+    gap: 0.8rem;
+    align-items: center;
+    padding: 0.7rem 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .file-list__index {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+  }
+
+  .file-list__main {
+    min-width: 0;
+  }
+
+  .file-list__main strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .file-list__main a {
+    display: block;
+    margin-top: 0.15rem;
+    color: var(--muted-light);
+    font-size: 0.61rem;
+  }
+
+  .file-list__main a:hover {
+    color: var(--orange);
+  }
+
+  .file-list__size {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    white-space: nowrap;
+  }
+
+  .duplicate-summary {
+    padding: 1rem 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .duplicate-summary strong {
+    display: block;
+    font-family: var(--font-serif);
+    font-size: clamp(2.4rem, 3.6vw, 3.4rem);
+    font-weight: 450;
+    letter-spacing: -0.05em;
+    line-height: 0.85;
+  }
+
+  .duplicate-summary span {
+    display: block;
+    margin-top: 0.5rem;
+    color: var(--muted);
+    font-size: 0.62rem;
+  }
+
+  .duplicate-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .duplicate-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.65rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .duplicate-list strong {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+
+  .duplicate-list span {
+    display: block;
+    margin-top: 0.15rem;
+    overflow: hidden;
+    max-width: 27ch;
+    color: var(--muted-light);
+    font-size: 0.54rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .duplicate-list em {
+    color: var(--orange);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-style: normal;
+    white-space: nowrap;
+  }
+
+  .media-list-note {
+    margin-top: 0.9rem;
+    color: var(--muted);
+    font-size: 0.61rem;
+    line-height: 1.65;
+  }
+
+  .media-pages {
+    margin-top: clamp(2.4rem, 4vw, 3.8rem);
+    padding-top: 1.4rem;
+    border-top: 1px solid var(--line-strong);
+  }
+
+  .page-file-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .page-file-card {
+    display: flex;
+    min-height: 8.5rem;
+    flex-direction: column;
+    padding: 0.8rem 0.85rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(255, 253, 247, 0.35);
+    transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+  }
+
+  .page-file-card:hover {
+    border-color: var(--line-strong);
+    background: var(--surface);
+    transform: translateY(-2px);
+  }
+
+  .page-file-card__index {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+  }
+
+  .page-file-card strong {
+    display: -webkit-box;
+    margin-top: 0.75rem;
+    overflow: hidden;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.4;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .page-file-card span:last-child {
+    margin-top: auto;
+    padding-top: 0.5rem;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+  }
+
+  .section-tail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem 2.5rem;
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  @media (max-width: 1000px) {
+    .media-grid,
+    .media-lists {
+      grid-template-columns: 1fr;
+    }
+
+    .page-file-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 760px) {
+    .media-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .media-strip > div,
+    .media-strip > div:not(:first-child) {
+      padding: 1rem 0.8rem 1rem 0;
+    }
+
+    .media-strip > div:nth-child(2n) {
+      padding-left: 0.8rem;
+      border-right: 0;
+    }
+
+    .media-strip > div:nth-child(2n + 1) {
+      border-right: 1px solid var(--line);
+    }
+
+    .media-strip > div:nth-child(-n + 4) {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .media-strip > div:last-child {
+      padding-left: 0;
+    }
+
+    .page-file-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

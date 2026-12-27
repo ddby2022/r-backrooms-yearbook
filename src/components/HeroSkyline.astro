@@ -1,0 +1,257 @@
+---
+interface MonthPoint {
+  key: string;
+  label: string;
+  year: number;
+  month: number;
+  revisions: number;
+}
+
+interface Props {
+  months: MonthPoint[];
+  totalRevisions: number;
+  peak?: MonthPoint | null;
+}
+
+const { months, totalRevisions, peak } = Astro.props;
+
+const width = 600;
+const height = 238;
+const left = 0;
+const right = 0;
+const top = 14;
+const baseline = 184;
+const plotHeight = baseline - top;
+const plotWidth = width - left - right;
+const max = Math.max(...months.map((m) => m.revisions), 1);
+const step = plotWidth / Math.max(months.length, 1);
+const barWidth = Math.max(3.5, Math.min(7, step * 0.52));
+const maxIndex = months.reduce((best, month, index) => (month.revisions > months[best].revisions ? index : best), 0);
+const lineBars = months.map((month, index) => {
+  const h = Math.max(1, (month.revisions / max) * plotHeight);
+  const x = left + index * step + (step - barWidth) / 2;
+  return {
+    key: month.key,
+    x,
+    y: baseline - h,
+    h,
+    year: month.year,
+    month: month.month,
+    revisions: month.revisions,
+    isPeak: index === maxIndex,
+    latest: index >= months.length - 12,
+  };
+});
+const yearStarts = months
+  .map((month, index) => ({ ...month, index }))
+  .filter((month, index, list) => index === 0 || month.year !== list[index - 1].year);
+---
+
+<figure class="skyline" aria-label={`2022 年 10 月至 2026 年 12 月的月度修订数。总计 ${totalRevisions} 次修订。`}>
+  <div class="skyline__top">
+    <div>
+      <p class="skyline__eyebrow">REVISION SKYLINE</p>
+      <p class="skyline__caption">每一个月，站点被重新书写。</p>
+    </div>
+    <span class="skyline__badge">51 MONTHS</span>
+  </div>
+
+  <div class="skyline__number-row">
+    <strong class="skyline__number">{totalRevisions.toLocaleString('en-US')}</strong>
+    <span class="skyline__unit">次修订<br /><span>2022.10 — 2026.12</span></span>
+  </div>
+
+  <div class="skyline__chart-wrap">
+    <svg class="skyline__chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-hidden="true">
+      <defs>
+        <linearGradient id="skyline-peak" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#e8753b" />
+          <stop offset="1" stop-color="#e8753b" stop-opacity=".35" />
+        </linearGradient>
+      </defs>
+      {[0.25, 0.5, 0.75, 1].map((tick) => (
+        <line
+          x1={left}
+          x2={width - right}
+          y1={baseline - plotHeight * tick}
+          y2={baseline - plotHeight * tick}
+          stroke="rgba(251,249,243,.12)"
+          stroke-width="1"
+          stroke-dasharray="2 5"
+        />
+      ))}
+      {lineBars.map((bar, index) => (
+        <rect
+          class:list={['skyline__bar', bar.isPeak && 'skyline__bar--peak', bar.latest && 'skyline__bar--latest']}
+          x={bar.x}
+          y={bar.y}
+          width={barWidth}
+          height={bar.h}
+          rx={barWidth / 2}
+          style={`--i:${index}`}
+        />
+      ))}
+      <line x1={left} x2={width - right} y1={baseline} y2={baseline} stroke="rgba(251,249,243,.28)" stroke-width="1" />
+      {yearStarts.map((month) => (
+        <text
+          x={left + month.index * step + step / 2}
+          y={baseline + 24}
+          text-anchor="start"
+          class="skyline__year"
+        >
+          {month.year}
+        </text>
+      ))}
+    </svg>
+  </div>
+
+  <figcaption class="skyline__footer">
+    <span>月度修订数 · 来源：1,498 页的完整修订历史</span>
+    {peak && <span>峰值 {peak.label} · {peak.revisions.toLocaleString('en-US')} 次</span>}
+  </figcaption>
+</figure>
+
+<style>
+  .skyline {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    justify-content: space-between;
+    margin: 0;
+    padding: clamp(1.2rem, 2.3vw, 2rem);
+    border-radius: var(--radius-lg);
+    background:
+      radial-gradient(circle at 88% 2%, rgba(216, 242, 79, 0.13), transparent 20rem),
+      var(--ink);
+    color: var(--paper);
+    box-shadow: 0 30px 80px rgba(23, 26, 21, 0.16);
+  }
+
+  .skyline__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .skyline__eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.14em;
+    color: rgba(251, 249, 243, 0.55);
+  }
+
+  .skyline__caption {
+    margin-top: 0.35rem;
+    color: rgba(251, 249, 243, 0.78);
+    font-size: 0.72rem;
+    line-height: 1.55;
+  }
+
+  .skyline__badge {
+    flex: 0 0 auto;
+    padding: 0.35rem 0.55rem;
+    border: 1px solid rgba(251, 249, 243, 0.16);
+    border-radius: 999px;
+    color: rgba(251, 249, 243, 0.56);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    letter-spacing: 0.07em;
+  }
+
+  .skyline__number-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.65rem;
+    margin-top: 1.2rem;
+  }
+
+  .skyline__number {
+    font-family: var(--font-serif);
+    font-size: clamp(3.3rem, 5.8vw, 5.2rem);
+    font-weight: 400;
+    letter-spacing: -0.04em;
+    line-height: 0.78;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .skyline__unit {
+    padding-bottom: 0.14rem;
+    color: rgba(251, 249, 243, 0.58);
+    font-size: 0.68rem;
+    line-height: 1.45;
+  }
+
+  .skyline__unit span {
+    color: rgba(251, 249, 243, 0.52);
+    font-family: var(--font-mono);
+    font-size: 0.53rem;
+    letter-spacing: 0.03em;
+  }
+
+  .skyline__chart-wrap {
+    position: relative;
+    margin: 0.9rem -0.15rem 0;
+  }
+
+  .skyline__chart {
+    width: 100%;
+    overflow: visible;
+  }
+
+  .skyline__bar {
+    fill: rgba(251, 249, 243, 0.22);
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: draw-up 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--i) * 9ms);
+    transition: fill 200ms ease;
+  }
+
+  .skyline__bar--latest {
+    fill: rgba(216, 242, 79, 0.8);
+  }
+
+  .skyline__bar--peak {
+    fill: url(#skyline-peak);
+  }
+
+  .skyline__bar--peak.skyline__bar--latest {
+    fill: var(--acid);
+  }
+
+  .skyline__year {
+    fill: rgba(251, 249, 243, 0.55);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+
+  .skyline__footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.45rem 1rem;
+    margin-top: 0.55rem;
+    color: rgba(251, 249, 243, 0.52);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    letter-spacing: 0.01em;
+    line-height: 1.5;
+  }
+
+  @keyframes draw-up {
+    from {
+      transform: scaleY(0.02);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+
+  @media (max-width: 720px) {
+    .skyline__number {
+      font-size: 4rem;
+    }
+  }
+</style>

@@ -1,0 +1,210 @@
+---
+import { url } from '../lib/site';
+
+interface Props {
+  index: string;
+  section: string;
+  title: string;
+  lede: string;
+  asideLabel?: string;
+  asideValue?: string;
+  asideUnit?: string;
+  asideNote?: string;
+}
+
+const {
+  index,
+  section,
+  title,
+  lede,
+  asideLabel,
+  asideValue,
+  asideUnit,
+  asideNote,
+} = Astro.props;
+---
+
+<section class="page-hero">
+  <div class="container page-hero__inner">
+    <div class="page-hero__main">
+      <div class="page-hero__meta">
+        <p class="eyebrow">{index} / {section}</p>
+        <a class="page-hero__back" href={url('/')}>← 回到总览</a>
+      </div>
+      <h1>{title}</h1>
+      <p class="page-hero__lede">{lede}</p>
+      <slot />
+    </div>
+
+    {
+      asideValue && (
+        <aside class="page-hero__aside" aria-label={asideLabel || title}>
+          <span class="page-hero__aside-label">{asideLabel}</span>
+          <strong>{asideValue}</strong>
+          {asideUnit && <span class="page-hero__aside-unit">{asideUnit}</span>}
+          {asideNote && <p>{asideNote}</p>}
+        </aside>
+      )
+    }
+  </div>
+  <span class="page-hero__ghost" aria-hidden="true">{index}</span>
+</section>
+
+<style>
+  .page-hero {
+    position: relative;
+    overflow: hidden;
+    padding-block: clamp(2.8rem, 6vw, 6rem) clamp(2.9rem, 5.5vw, 5.2rem);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .page-hero__inner {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(250px, 0.55fr);
+    gap: clamp(2rem, 6vw, 6rem);
+    align-items: end;
+  }
+
+  .page-hero__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    max-width: 44rem;
+  }
+
+  .page-hero__back {
+    flex: 0 0 auto;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.63rem;
+    letter-spacing: 0.06em;
+    transition: color 160ms ease;
+  }
+
+  .page-hero__back:hover {
+    color: var(--orange);
+  }
+
+  .page-hero h1 {
+    margin-top: 1.3rem;
+    font-size: clamp(3.4rem, 8vw, 7.6rem);
+    line-height: 0.86;
+    letter-spacing: -0.075em;
+  }
+
+  .page-hero__lede {
+    max-width: 56ch;
+    margin-top: 1.8rem;
+    color: var(--ink-soft);
+    font-size: 1rem;
+    line-height: 1.9;
+  }
+
+  .page-hero__aside {
+    min-height: 12rem;
+    padding: 1.3rem 1.35rem;
+    border-radius: var(--radius);
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: 0 25px 60px rgba(23, 26, 21, 0.13);
+  }
+
+  .page-hero__aside-label {
+    display: block;
+    color: rgba(251, 249, 243, 0.5);
+    font-family: var(--font-mono);
+    font-size: 0.57rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .page-hero__aside strong {
+    display: block;
+    margin-top: 1.2rem;
+    color: var(--acid);
+    font-family: var(--font-serif);
+    font-size: clamp(3.4rem, 5.4vw, 5.2rem);
+    font-weight: 400;
+    letter-spacing: -0.055em;
+    line-height: 0.78;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .page-hero__aside-unit {
+    display: block;
+    margin-top: 0.4rem;
+    color: rgba(251, 249, 243, 0.6);
+    font-size: 0.72rem;
+  }
+
+  .page-hero__aside p {
+    max-width: 24ch;
+    margin-top: 1.3rem;
+    color: rgba(251, 249, 243, 0.54);
+    font-size: 0.69rem;
+    line-height: 1.65;
+  }
+
+  .page-hero__ghost {
+    position: absolute;
+    top: -0.15em;
+    right: -0.07em;
+    color: rgba(23, 26, 21, 0.035);
+    font-family: var(--font-serif);
+    font-size: clamp(15rem, 32vw, 34rem);
+    font-weight: 400;
+    letter-spacing: -0.1em;
+    line-height: 0.75;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  @media (max-width: 960px) {
+    .page-hero__inner {
+      grid-template-columns: 1fr;
+      gap: 2rem;
+    }
+
+    .page-hero__aside {
+      max-width: 28rem;
+      min-height: 0;
+    }
+
+    .page-hero__aside strong {
+      margin-top: 0.9rem;
+    }
+
+    .page-hero__aside p {
+      max-width: 36ch;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .page-hero {
+      padding-top: 1.8rem;
+    }
+
+    .page-hero h1 {
+      margin-top: 1rem;
+      font-size: clamp(3rem, 14vw, 5rem);
+    }
+
+    .page-hero__meta {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+
+    .page-hero__back {
+      display: none;
+    }
+
+    .page-hero__lede {
+      margin-top: 1.3rem;
+      font-size: 0.94rem;
+    }
+  }
+</style>

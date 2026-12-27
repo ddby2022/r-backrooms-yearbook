@@ -1,0 +1,802 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHero from '../../components/PageHero.astro';
+import yearbook from '../../data/yearbook.json';
+import { formatNumber, url } from '../../lib/site';
+
+const categories = yearbook.content.categories;
+const pageCount = yearbook.overview.headline.pages;
+const pageIndexUrl = url('/data/pages-index.json');
+const pageBase = url('/pages/');
+---
+
+<BaseLayout
+  title="页面档案 | R-The Backrooms 数据年鉴"
+  description="按标题、页面名、标签、分类或作者检索 R-The Backrooms 的 1,498 个页面，并查看每个页面的修订、评分与字符变化。"
+>
+  <PageHero
+    index="06"
+    section="Archive"
+    title="页面档案"
+    lede="1,498 个页面，1,498 个小宇宙。按标题、分类、标签或作者检索，找到每一页在站点里的位置。"
+    asideLabel="可检索页面"
+    asideValue={formatNumber(pageCount)}
+    asideUnit="个"
+    asideNote="每个页面都有独立的统计详情页：修订历史、字符变化、评分、标签与作者。"
+  />
+
+  <section class="archive-section" data-page-archive data-index-url={pageIndexUrl} data-page-base={pageBase}>
+    <div class="container">
+      <div class="archive-toolbar" role="search" aria-label="页面档案筛选">
+        <label class="search-field">
+          <span class="sr-only">搜索页面</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5"></circle>
+            <path d="m16 16 4.5 4.5"></path>
+          </svg>
+          <input
+            id="page-search"
+            type="search"
+            autocomplete="off"
+            placeholder="搜索标题、页面名、标签或作者"
+          />
+        </label>
+
+        <label class="select-field">
+          <span>分类</span>
+          <select id="category-filter">
+            <option value="">全部分类</option>
+            {categories.map((category) => (
+              <option value={category.key}>{category.label} · {formatNumber(category.pages)}</option>
+            ))}
+          </select>
+        </label>
+
+        <label class="select-field">
+          <span>标签</span>
+          <select id="tag-filter">
+            <option value="">全部标签</option>
+          </select>
+        </label>
+
+        <label class="select-field">
+          <span>状态</span>
+          <select id="status-filter">
+            <option value="">全部状态</option>
+            <option value="locked">已锁定</option>
+          </select>
+        </label>
+
+        <label class="select-field">
+          <span>排序</span>
+          <select id="sort-filter">
+            <option value="updated">最近更新</option>
+            <option value="created">最新创建</option>
+            <option value="rating">净评分最高</option>
+            <option value="revisions">修订最多</option>
+            <option value="chars">正文最长</option>
+            <option value="title">标题 A→Z</option>
+          </select>
+        </label>
+
+        <button class="button button--ghost archive-reset" id="reset-filters" type="button">重置</button>
+      </div>
+
+      <div class="archive-summary">
+        <p id="result-summary" aria-live="polite">正在读取页面索引…</p>
+        <p class="archive-summary__hint">数据截至 2026.12.18 · 索引包含 {formatNumber(pageCount)} 个页面</p>
+      </div>
+
+      <div class="page-list" id="page-list">
+        <div class="archive-loading">
+          <span></span><span></span><span></span>
+        </div>
+      </div>
+
+      <nav class="pagination" id="pagination" aria-label="页面档案分页"></nav>
+
+      <noscript>
+        <div class="note">
+          页面档案的搜索与筛选需要 JavaScript。你也可以直接访问
+          <a class="text-link" href={url('/data/pages-index.json')}>页面索引 JSON</a>。
+        </div>
+      </noscript>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  type PageRecord = {
+    page_id: number;
+    name: string;
+    title: string;
+    category: string;
+    category_label: string;
+    tags: string[];
+    created: number;
+    created_label: string;
+    updated: number;
+    updated_label: string;
+    created_by: { id: number | null; name: string; username: string | null };
+    last_author: { id: number | null; name: string; username: string | null };
+    revision_count: number;
+    chars: number;
+    votes_up: number;
+    votes_down: number;
+    votes_net: number;
+    files_count: number;
+    files_bytes: number;
+    locked: boolean;
+    forum_thread: number | null;
+    authors: Array<{ id: number; name: string; username: string | null; count: number }>;
+  };
+
+  type SortKey = 'updated' | 'created' | 'rating' | 'revisions' | 'chars' | 'title';
+
+  const root = document.querySelector<HTMLElement>('[data-page-archive]');
+  const searchInput = document.querySelector<HTMLInputElement>('#page-search');
+  const categorySelect = document.querySelector<HTMLSelectElement>('#category-filter');
+  const tagSelect = document.querySelector<HTMLSelectElement>('#tag-filter');
+  const sortSelect = document.querySelector<HTMLSelectElement>('#sort-filter');
+  const statusSelect = document.querySelector<HTMLSelectElement>('#status-filter');
+  const resetButton = document.querySelector<HTMLButtonElement>('#reset-filters');
+  const list = document.querySelector<HTMLElement>('#page-list');
+  const pagination = document.querySelector<HTMLElement>('#pagination');
+  const summary = document.querySelector<HTMLElement>('#result-summary');
+  const pageBase = root?.dataset.pageBase || '/pages/';
+  const perPage = window.innerWidth <= 700 ? 12 : 24;
+  const numberFormat = new Intl.NumberFormat('zh-CN');
+
+  const state: {
+    pages: PageRecord[];
+    query: string;
+    category: string;
+    tag: string;
+    sort: SortKey;
+    locked: string;
+    page: number;
+  } = {
+    pages: [],
+    query: '',
+    category: '',
+    tag: '',
+    sort: 'updated',
+    locked: '',
+    page: 1,
+  };
+
+  const escapeHtml = (value: unknown) =>
+    String(value ?? '').replace(/[&<>"']/g, (character) => {
+      const map: Record<string, string> = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      };
+      return map[character];
+    });
+
+  function normalize(value: unknown) {
+    return String(value ?? '').toLowerCase();
+  }
+
+  function readParams() {
+    const params = new URLSearchParams(window.location.search);
+    state.query = params.get('q') || '';
+    state.category = params.get('category') || '';
+    state.tag = params.get('tag') || '';
+    const sort = params.get('sort');
+    if (sort && ['updated', 'created', 'rating', 'revisions', 'chars', 'title'].includes(sort)) {
+      state.sort = sort as SortKey;
+    }
+    state.locked = params.get('locked') === '1' ? 'locked' : '';
+    const page = Number(params.get('page'));
+    state.page = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
+
+    if (searchInput) searchInput.value = state.query;
+    if (categorySelect) categorySelect.value = state.category;
+    if (sortSelect) sortSelect.value = state.sort;
+    if (statusSelect) statusSelect.value = state.locked;
+  }
+
+  function syncParams() {
+    const params = new URLSearchParams();
+    if (state.query) params.set('q', state.query);
+    if (state.category) params.set('category', state.category);
+    if (state.tag) params.set('tag', state.tag);
+    if (state.locked) params.set('locked', '1');
+    if (state.sort !== 'updated') params.set('sort', state.sort);
+    if (state.page > 1) params.set('page', String(state.page));
+    const query = params.toString();
+    history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+  }
+
+  function filteredPages() {
+    const query = normalize(state.query);
+    const matches = state.pages.filter((page) => {
+      if (state.category && page.category !== state.category) return false;
+      if (state.tag && !page.tags.includes(state.tag)) return false;
+      if (state.locked && !page.locked) return false;
+      if (!query) return true;
+      const haystack = [
+        page.title,
+        page.name,
+        page.category_label,
+        page.tags.join(' '),
+        page.created_by.name,
+        page.last_author.name,
+        ...page.authors.map((author) => author.name),
+      ]
+        .map(normalize)
+        .join(' ');
+      return haystack.includes(query);
+    });
+
+    const sorted = [...matches];
+    if (state.sort === 'updated') sorted.sort((a, b) => b.updated - a.updated);
+    if (state.sort === 'created') sorted.sort((a, b) => b.created - a.created);
+    if (state.sort === 'rating') sorted.sort((a, b) => b.votes_net - a.votes_net || b.votes_up - a.votes_up);
+    if (state.sort === 'revisions') sorted.sort((a, b) => b.revision_count - a.revision_count);
+    if (state.sort === 'chars') sorted.sort((a, b) => b.chars - a.chars);
+    if (state.sort === 'title') sorted.sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
+    return sorted;
+  }
+
+  function renderTagOptions() {
+    if (!tagSelect) return;
+    const counts = new Map<string, number>();
+    state.pages.forEach((page) => page.tags.forEach((tag) => counts.set(tag, (counts.get(tag) ?? 0) + 1)));
+    const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'));
+    tagSelect.innerHTML =
+      '<option value="">全部标签</option>' +
+      sorted
+        .map(([tag, count]) => `<option value="${escapeHtml(tag)}">${escapeHtml(tag)} · ${numberFormat.format(count)}</option>`)
+        .join('');
+    if (state.tag) tagSelect.value = state.tag;
+  }
+
+  function pageCard(page: PageRecord) {
+    const tags = page.tags.slice(0, 5);
+    const extraTags = page.tags.length - tags.length;
+    const authors = page.authors.slice(0, 2).map((author) => author.name).join('、');
+    return `
+      <article class="page-card">
+        <div class="page-card__top">
+          <span class="page-card__category">${escapeHtml(page.category_label)}</span>
+          <span class="page-card__date">${escapeHtml(page.updated_label)}</span>
+        </div>
+        <h3><a href="${escapeHtml(`${pageBase}${page.page_id}/`)}">${escapeHtml(page.title)}</a></h3>
+        <p class="page-card__name">${escapeHtml(page.name)}</p>
+        <div class="page-card__tags">
+          ${tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}
+          ${extraTags > 0 ? `<span class="page-card__more">+${extraTags}</span>` : ''}
+          ${page.locked ? '<span class="page-card__locked">已锁定</span>' : ''}
+        </div>
+        <div class="page-card__authors">${authors ? `编辑者：${escapeHtml(authors)}${page.authors.length > 2 ? ' 等' : ''}` : '暂无作者信息'}</div>
+        <dl class="page-card__stats">
+          <div><dt>修订</dt><dd>${numberFormat.format(page.revision_count)}</dd></div>
+          <div><dt>字符</dt><dd>${numberFormat.format(page.chars)}</dd></div>
+          <div><dt>净分</dt><dd>${page.votes_net > 0 ? '+' : ''}${numberFormat.format(page.votes_net)}</dd></div>
+          <div><dt>附件</dt><dd>${numberFormat.format(page.files_count)}</dd></div>
+        </dl>
+      </article>
+    `;
+  }
+
+  function render() {
+    if (!list || !pagination || !summary) return;
+    const matches = filteredPages();
+    const totalPages = Math.max(1, Math.ceil(matches.length / perPage));
+    if (state.page > totalPages) state.page = totalPages;
+    const start = (state.page - 1) * perPage;
+    const visible = matches.slice(start, start + perPage);
+
+    if (visible.length === 0) {
+      list.innerHTML = `
+        <div class="archive-empty">
+          <span>NO MATCH</span>
+          <h3>没有符合条件的页面</h3>
+          <p>试试缩短搜索词，或重置分类与标签筛选。</p>
+        </div>
+      `;
+      pagination.innerHTML = '';
+      summary.textContent = `共 0 个页面`;
+      syncParams();
+      return;
+    }
+
+    list.innerHTML = visible.map(pageCard).join('');
+    summary.textContent = `共 ${numberFormat.format(matches.length)} 个页面，显示 ${numberFormat.format(start + 1)}–${numberFormat.format(Math.min(start + perPage, matches.length))}`;
+
+    const buttons: string[] = [];
+    buttons.push(`<button type="button" data-page="${state.page - 1}" ${state.page === 1 ? 'disabled' : ''}>上一页</button>`);
+    buttons.push(`<span>第 ${state.page} / ${totalPages} 页</span>`);
+    buttons.push(`<button type="button" data-page="${state.page + 1}" ${state.page === totalPages ? 'disabled' : ''}>下一页</button>`);
+    const jumpStart = Math.max(1, Math.min(state.page - 2, totalPages - 4));
+    const jumpEnd = Math.min(totalPages, jumpStart + 4);
+    for (let page = jumpStart; page <= jumpEnd; page += 1) {
+      buttons.push(
+        `<button type="button" data-page="${page}" class="${page === state.page ? 'is-current' : ''}" ${page === state.page ? 'aria-current="page"' : ''}>${page}</button>`,
+      );
+    }
+    pagination.innerHTML = buttons.join('');
+    syncParams();
+  }
+
+  function applyFilters() {
+    state.page = 1;
+    render();
+  }
+
+  function bind() {
+    searchInput?.addEventListener('input', () => {
+      state.query = searchInput.value;
+      applyFilters();
+    });
+    categorySelect?.addEventListener('change', () => {
+      state.category = categorySelect.value;
+      applyFilters();
+    });
+    tagSelect?.addEventListener('change', () => {
+      state.tag = tagSelect.value;
+      applyFilters();
+    });
+    statusSelect?.addEventListener('change', () => {
+      state.locked = statusSelect.value;
+      applyFilters();
+    });
+    sortSelect?.addEventListener('change', () => {
+      state.sort = sortSelect.value as SortKey;
+      applyFilters();
+    });
+    resetButton?.addEventListener('click', () => {
+      state.query = '';
+      state.category = '';
+      state.tag = '';
+      state.locked = '';
+      state.sort = 'updated';
+      state.page = 1;
+      if (searchInput) searchInput.value = '';
+      if (categorySelect) categorySelect.value = '';
+      if (tagSelect) tagSelect.value = '';
+      if (statusSelect) statusSelect.value = '';
+      if (sortSelect) sortSelect.value = 'updated';
+      render();
+    });
+    pagination?.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement | null;
+      const button = target?.closest<HTMLButtonElement>('button[data-page]');
+      if (!button || button.disabled) return;
+      state.page = Number(button.dataset.page);
+      render();
+      list?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  async function boot() {
+    if (!root) return;
+    const dataUrl = root.dataset.indexUrl;
+    if (!dataUrl) {
+      if (summary) summary.textContent = '页面索引地址缺失';
+      return;
+    }
+    bind();
+    readParams();
+    try {
+      const response = await fetch(dataUrl);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      state.pages = data.pages as PageRecord[];
+      renderTagOptions();
+      if (state.category && categorySelect) categorySelect.value = state.category;
+      if (state.tag && tagSelect) tagSelect.value = state.tag;
+      if (state.locked && statusSelect) statusSelect.value = 'locked';
+      render();
+    } catch (error) {
+      console.error(error);
+      if (summary) summary.textContent = '页面索引读取失败';
+      if (list) {
+        list.innerHTML = '<div class="note">页面索引读取失败，请刷新页面重试。</div>';
+      }
+    }
+  }
+
+  boot();
+</script>
+
+<style is:global>
+  .archive-section {
+    padding-block: clamp(1.5rem, 3vw, 2.5rem) clamp(4rem, 8vw, 7rem);
+  }
+
+  .archive-toolbar {
+    position: sticky;
+    z-index: 50;
+    top: 4.35rem;
+    display: grid;
+    grid-template-columns: minmax(230px, 1.55fr) repeat(4, minmax(110px, 0.72fr)) auto;
+    gap: 0.55rem;
+    align-items: end;
+    padding: 0.65rem 0;
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line);
+    background: rgba(242, 239, 229, 0.92);
+    backdrop-filter: blur(14px);
+  }
+
+  .search-field {
+    display: flex;
+    min-height: 2.8rem;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: rgba(255, 253, 247, 0.5);
+  }
+
+  .search-field svg {
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: var(--muted-light);
+    stroke-linecap: round;
+    stroke-width: 1.5;
+  }
+
+  .search-field input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 0.76rem;
+  }
+
+  .search-field input::placeholder {
+    color: var(--muted-light);
+  }
+
+  .select-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .select-field > span {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    letter-spacing: 0.05em;
+  }
+
+  .select-field select {
+    width: 100%;
+    min-height: 2.8rem;
+    padding: 0 0.55rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    outline: 0;
+    background: rgba(255, 253, 247, 0.5);
+    color: var(--ink-soft);
+    font-size: 0.67rem;
+  }
+
+  .search-field:focus-within,
+  .select-field select:focus,
+  .archive-reset:focus-visible {
+    border-color: var(--ink);
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .archive-reset {
+    min-height: 2.8rem;
+  }
+
+  .archive-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.6rem 1.5rem;
+    margin: 1.3rem 0 1rem;
+  }
+
+  .archive-summary p:first-child {
+    font-family: var(--font-mono);
+    font-size: 0.61rem;
+    letter-spacing: 0.02em;
+    color: var(--ink-soft);
+  }
+
+  .archive-summary__hint {
+    color: var(--muted-light);
+    font-size: 0.61rem;
+  }
+
+  .page-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .archive-loading {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 2rem 0;
+  }
+
+  .archive-loading span {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--muted-light);
+    animation: archive-blink 1.2s infinite ease-in-out;
+  }
+
+  .archive-loading span:nth-child(2) {
+    animation-delay: 150ms;
+  }
+
+  .archive-loading span:nth-child(3) {
+    animation-delay: 300ms;
+  }
+
+  @keyframes archive-blink {
+    0%,
+    100% {
+      opacity: 0.25;
+      transform: translateY(0);
+    }
+    50% {
+      opacity: 1;
+      transform: translateY(-3px);
+    }
+  }
+
+  .archive-empty {
+    grid-column: 1 / -1;
+    padding: 4rem 1rem;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius);
+    text-align: center;
+  }
+
+  .archive-empty > span {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    letter-spacing: 0.12em;
+  }
+
+  .archive-empty h3 {
+    margin-top: 0.7rem;
+    font-size: 1.5rem;
+    letter-spacing: -0.04em;
+  }
+
+  .archive-empty p {
+    margin-top: 0.4rem;
+    color: var(--muted);
+    font-size: 0.74rem;
+  }
+
+  .page-card {
+    display: flex;
+    min-height: 15.5rem;
+    flex-direction: column;
+    padding: 0.9rem 0.95rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: rgba(255, 253, 247, 0.38);
+    transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+  }
+
+  .page-card:hover {
+    border-color: var(--line-strong);
+    background: var(--surface);
+    transform: translateY(-2px);
+  }
+
+  .page-card__top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.7rem;
+  }
+
+  .page-card__category {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.49rem;
+    letter-spacing: 0.03em;
+  }
+
+  .page-card__date {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+    white-space: nowrap;
+  }
+
+  .page-card h3 {
+    margin-top: 0.8rem;
+    font-size: 1.12rem;
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+  }
+
+  .page-card h3 a:hover {
+    color: var(--orange);
+  }
+
+  .page-card__name {
+    margin-top: 0.3rem;
+    overflow: hidden;
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .page-card__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: 0.75rem;
+  }
+
+  .page-card__tags span {
+    padding: 0.15rem 0.35rem;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    color: var(--muted);
+    font-size: 0.57rem;
+    line-height: 1.25;
+  }
+
+  .page-card__tags .page-card__locked {
+    border-color: rgba(232, 117, 59, 0.35);
+    background: rgba(232, 117, 59, 0.08);
+    color: var(--orange);
+  }
+
+  .page-card__tags .page-card__more {
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted-light);
+  }
+
+  .page-card__authors {
+    margin-top: 0.7rem;
+    overflow: hidden;
+    color: var(--muted-light);
+    font-size: 0.57rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .page-card__stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+    margin: auto 0 0;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .page-card__stats dt {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.45rem;
+    letter-spacing: 0.03em;
+  }
+
+  .page-card__stats dd {
+    margin: 0.25rem 0 0;
+    color: var(--ink-soft);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    margin-top: 1.5rem;
+  }
+
+  .pagination > span {
+    padding: 0 0.55rem;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+  }
+
+  .pagination button {
+    min-width: 2.2rem;
+    min-height: 2.2rem;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink-soft);
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+  }
+
+  .pagination button:hover:not(:disabled) {
+    border-color: var(--line-strong);
+    background: var(--surface);
+  }
+
+  .pagination button.is-current {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .pagination button:disabled {
+    cursor: not-allowed;
+    opacity: 0.35;
+  }
+
+  @media (max-width: 1050px) {
+    .archive-toolbar {
+      position: static;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .search-field {
+      grid-column: 1 / -1;
+    }
+
+    .page-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 680px) {
+    .archive-section {
+      padding-top: 1rem;
+    }
+
+    .archive-toolbar {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .archive-reset {
+      align-self: end;
+    }
+
+    .page-list {
+      grid-template-columns: 1fr;
+    }
+
+    .page-card {
+      min-height: 14rem;
+    }
+
+    .archive-summary {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+
+    .pagination button {
+      min-width: 2.65rem;
+      min-height: 2.65rem;
+    }
+  }
+</style>

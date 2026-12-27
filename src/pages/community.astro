@@ -1,0 +1,573 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import Chart from '../components/Chart.astro';
+import yearbook from '../data/yearbook.json';
+import { url, formatNumber, compactNumber } from '../lib/site';
+import {
+  COLORS,
+  MONO_FONT,
+  CHART_FONT,
+  barSeries,
+  categoryAxis,
+  grid,
+  legend,
+  valueAxis,
+  hexToRgba,
+} from '../lib/charts';
+
+const community = yearbook.community;
+const timeline = yearbook.timeline;
+const headline = yearbook.overview.headline;
+const pageAuthors = community.page_authors;
+const forumAuthors = community.forum_authors;
+const bothAuthors = pageAuthors + forumAuthors - community.contributors;
+const topEditors = community.top_editors.slice(0, 10);
+const topVoters = community.top_voters.slice(0, 8);
+const topCreators = community.top_creators.slice(0, 8);
+const dayLabels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+
+const topEditorOption = {
+  grid: grid({ left: 8, right: 34, top: 12, bottom: 8 }),
+  xAxis: valueAxis({
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9 },
+  }),
+  yAxis: {
+    type: 'category',
+    inverse: true,
+    data: topEditors.map((editor) => editor.name),
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: { color: COLORS.ink, fontFamily: CHART_FONT, fontSize: 10, margin: 12, width: 130, overflow: 'truncate' },
+  },
+  series: [
+    {
+      name: '页面修订',
+      type: 'bar',
+      barWidth: 13,
+      data: topEditors.map((editor, index) => ({
+        value: editor.page_revisions,
+        itemStyle: {
+          color: index < 3 ? COLORS.orange : hexToRgba(COLORS.ink, 0.6),
+          borderRadius: [0, 5, 5, 0],
+        },
+      })),
+      label: {
+        show: true,
+        position: 'right',
+        color: COLORS.muted,
+        fontFamily: MONO_FONT,
+        fontSize: 9,
+      },
+    },
+  ],
+};
+
+const editorTable = {
+  columns: ['编辑者', '页面修订', '创建页面', '论坛帖子', '投票'],
+  rows: topEditors.map((editor) => [
+    editor.name,
+    formatNumber(editor.page_revisions),
+    formatNumber(editor.pages_created),
+    formatNumber(editor.forum_posts),
+    formatNumber(editor.votes_cast),
+  ]),
+};
+
+const heatLookup = new Map(community.heatmap.data.map(([day, hour, count]) => [`${day}-${hour}`, count]));
+const heatPeak = community.heatmap.data.reduce((best, current) => (current[2] > best[2] ? current : best), [0, 0, 0]);
+const heatOption = {
+  grid: grid({ top: 14, left: 34, right: 12, bottom: 6 }),
+  tooltip: { trigger: 'item', formatter: '{b}' },
+  xAxis: categoryAxis(
+    Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0')),
+    {
+      axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 8.5, interval: 2, margin: 10 },
+    },
+  ),
+  yAxis: {
+    type: 'category',
+    inverse: true,
+    data: dayLabels,
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: { color: COLORS.ink, fontFamily: CHART_FONT, fontSize: 10, margin: 12 },
+  },
+  visualMap: {
+    show: false,
+    min: 0,
+    max: community.heatmap.max,
+    inRange: { color: ['#eeeade', '#e9d26c', '#e8753b', '#171a15'] },
+  },
+  series: [
+    {
+      name: '页面修订',
+      type: 'heatmap',
+      data: community.heatmap.data.map(([day, hour, count]) => ({
+        name: `${dayLabels[day]} ${String(hour).padStart(2, '0')}:00 · ${formatNumber(count)} 次修订`,
+        value: [hour, day, count],
+      })),
+      label: { show: false },
+      itemStyle: { borderColor: '#f3f0e7', borderWidth: 2, borderRadius: 2 },
+      emphasis: { itemStyle: { borderColor: COLORS.ink, borderWidth: 1 } },
+    },
+  ],
+};
+
+const heatTable = {
+  columns: ['时段', ...dayLabels],
+  rows: Array.from({ length: 24 }, (_, hour) => [
+    `${String(hour).padStart(2, '0')}:00`,
+    ...dayLabels.map((_, day) => formatNumber(heatLookup.get(`${day}-${hour}`) ?? 0)),
+  ]),
+};
+
+const editorYears = timeline.years.map((year) => ({
+  year: year.year,
+  active: year.active_editors,
+  returning: Math.max(0, year.active_editors - year.new_editors),
+  new: year.new_editors,
+}));
+
+const cohortOption = {
+  grid: grid({ top: 44, right: 12, left: 14, bottom: 8 }),
+  legend: legend({ data: ['首次出现', '再次活跃'], top: 0, right: 0 }),
+  xAxis: categoryAxis(editorYears.map((year) => String(year.year)), {
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9, margin: 12 },
+  }),
+  yAxis: valueAxis({
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9 },
+  }),
+  series: [
+    barSeries('首次出现', editorYears.map((year) => year.new), {
+      stack: 'editors',
+      barMaxWidth: 42,
+      itemStyle: { color: COLORS.ink, borderRadius: [0, 0, 0, 0] },
+    }),
+    barSeries('再次活跃', editorYears.map((year) => year.returning), {
+      stack: 'editors',
+      barMaxWidth: 42,
+      itemStyle: { color: COLORS.orange, borderRadius: [4, 4, 0, 0] },
+    }),
+  ],
+};
+
+const cohortTable = {
+  columns: ['年份', '活跃编辑', '首次出现', '此前已出现'],
+  rows: editorYears.map((year) => [
+    String(year.year),
+    formatNumber(year.active),
+    formatNumber(year.new),
+    formatNumber(year.returning),
+  ]),
+};
+
+const votes = community.votes;
+const voteOption = {
+  grid: grid({ top: 22, right: 12, left: 12, bottom: 10 }),
+  xAxis: categoryAxis(votes.histogram.map((bin) => bin.label), {
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 8.5, margin: 12, interval: 0 },
+  }),
+  yAxis: valueAxis({
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9 },
+  }),
+  series: [
+    barSeries('页面数', votes.histogram.map((bin) => bin.count), {
+      barMaxWidth: 36,
+      itemStyle: { color: COLORS.green, borderRadius: [4, 4, 0, 0] },
+      label: {
+        show: true,
+        position: 'top',
+        color: COLORS.muted,
+        fontFamily: MONO_FONT,
+        fontSize: 9,
+      },
+    }),
+  ],
+};
+
+const voteTable = {
+  columns: ['净评分区间', '页面数'],
+  rows: votes.histogram.map((bin) => [bin.label, formatNumber(bin.count)]),
+};
+
+const profileCoverage = ((community.profiles / community.referenced_users) * 100).toFixed(1);
+---
+
+<BaseLayout
+  title="社区 | R-The Backrooms 数据年鉴"
+  description="609 位创作者、21,301 次页面修订与 13,139 条投票记录，观察 R-The Backrooms 社区的编辑与参与结构。"
+>
+  <PageHero
+    index="03"
+    section="Community"
+    title="社区"
+    lede="一座 Wiki 的规模，最终由那些愿意在深夜打开编辑器的人决定。页面修订、论坛发帖与投票，记录了他们出现过的痕迹。"
+    asideLabel="创作者"
+    asideValue={formatNumber(community.contributors)}
+    asideUnit="位"
+    asideNote={`${formatNumber(pageAuthors)} 位写过页面，${formatNumber(forumAuthors)} 位发过帖子；其中 ${formatNumber(bothAuthors)} 位同时留下了两种记录。`}
+  />
+
+  <section class="section section--tight">
+    <div class="container">
+      <div class="community-strip">
+        <div class="community-strip__item">
+          <span>页面作者</span>
+          <strong>{formatNumber(pageAuthors)}</strong>
+          <small>至少提交过一次页面修订</small>
+        </div>
+        <div class="community-strip__item">
+          <span>论坛发帖者</span>
+          <strong>{formatNumber(forumAuthors)}</strong>
+          <small>至少发过一个帖子</small>
+        </div>
+        <div class="community-strip__item community-strip__item--accent">
+          <span>双栖创作者</span>
+          <strong>{formatNumber(bothAuthors)}</strong>
+          <small>写过页面，也发过帖子</small>
+        </div>
+        <div class="community-strip__item">
+          <span>用户资料覆盖</span>
+          <strong>{profileCoverage}%</strong>
+          <small>{formatNumber(community.profiles)} / {formatNumber(community.referenced_users)} 个活动用户 ID</small>
+        </div>
+      </div>
+      <p class="community-note">
+        本页只显示公开用户名和聚合统计。当前归档中仍有 {formatNumber(community.missing_profiles)} 个活动用户 ID
+        没有找到对应的用户资料；其中部分出现在投票、附件作者或历史修订中。
+      </p>
+    </div>
+  </section>
+
+  <section class="section section--tight section-rule">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">Who edits</p>
+          <h2 class="section-title">谁，<em>写下了最多修订</em></h2>
+          <p class="section-copy">
+            页面修订是这座站点最连续的劳动记录。以下十位编辑者，构成了站点的长期骨架。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <p>页面修订按全部 21,301 条历史修订统计，包含新建、改稿、模板调整与撤销。</p>
+        </div>
+      </div>
+
+      <Chart
+        id="top-editors"
+        index="01 / Editors"
+        title="累计页面修订最多的十位编辑者"
+        insight={`${topEditors[0].name} 一人贡献了 ${formatNumber(topEditors[0].page_revisions)} 次页面修订，占全部页面修订的 ${((topEditors[0].page_revisions / headline.revisions) * 100).toFixed(1)}%；前五位合计贡献了约三分之一的修订。`}
+        option={topEditorOption}
+        table={editorTable}
+        height={420}
+        note="修订数不等于页面数，也不包含论坛帖子。用户名为 Wikidot 公开显示名。"
+      />
+    </div>
+  </section>
+
+  <section class="section section--tight">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">When editing happens</p>
+          <h2 class="section-title">编辑发生在<em>什么时候</em></h2>
+          <p class="section-copy">
+            按北京时间统计的 7 × 24 小时热力图。周末、深夜与工作日晚间，站点都有自己的节奏。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <p>只统计页面修订，不包含论坛发帖；时间戳由 Wikidot 记录。</p>
+        </div>
+      </div>
+
+      <div class="community-duo">
+        <Chart
+          id="edit-heatmap"
+          index="02 / Time"
+          title="页面修订的星期 × 小时分布"
+          insight={`最活跃的时段是${dayLabels[heatPeak[0]]} ${String(heatPeak[1]).padStart(2, '0')}:00，共 ${formatNumber(heatPeak[2])} 次修订。`}
+          option={heatOption}
+          table={heatTable}
+          height={390}
+          scale={{ low: '修订较少', high: '修订较多', colors: ['#eeeade', '#e9d26c', '#e8753b', '#171a15'] }}
+          note="每个格子是一周中的某一天、某一小时的页面修订次数；颜色越深，修订越密集。"
+        />
+
+        <Chart
+          id="editor-cohorts"
+          index="03 / Cohorts"
+          title="每一年，多少人是第一次出现"
+          insight={`2023 年有 ${formatNumber(timeline.years.find((year) => year.year === 2023)?.active_editors ?? 0)} 位活跃编辑，其中 ${formatNumber(timeline.years.find((year) => year.year === 2023)?.new_editors ?? 0)} 位是首次出现。2026 年重新回升到 ${formatNumber(timeline.years.find((year) => year.year === 2026)?.active_editors ?? 0)} 位。`}
+          option={cohortOption}
+          table={cohortTable}
+          height={390}
+          note="首次出现指在当前归档中第一次提交页面修订；“此前已出现”是当年活跃编辑减去首次出现。"
+        />
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight section-rule">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">Votes</p>
+          <h2 class="section-title">投票，是另一种<em>阅读方式</em></h2>
+          <p class="section-copy">
+            {formatNumber(votes.total)} 条投票记录：{formatNumber(votes.up)} 赞成，{formatNumber(votes.down)} 反对。
+            净评分是赞成减去反对，只代表快照时点的结果。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <p>投票记录没有历史时间戳，因此本页只能呈现当前分布，不能重建评分趋势。</p>
+        </div>
+      </div>
+
+      <div class="vote-layout">
+        <Chart
+          id="vote-histogram"
+          index="04 / Ratings"
+          title="页面净评分的分布"
+          insight={`多数页面的净评分集中在 0–19 分之间；有 ${formatNumber(votes.pages_with_votes)} 个页面至少获得过一票。`}
+          option={voteOption}
+          table={voteTable}
+          height={390}
+          note="净评分 = 赞成票 − 反对票。0 分包括没有投票、以及赞成与反对相互抵消的页面。"
+        />
+
+        <div class="vote-side">
+          <div class="mini-list-card">
+            <div class="mini-list-card__head">
+              <span class="small-label">Most votes cast</span>
+              <h3>参与投票最多的人</h3>
+            </div>
+            <ol class="mini-list">
+              {
+                topVoters.map((voter, index) => (
+                  <li>
+                    <span>{String(index + 1).padStart(2, '0')}</span>
+                    <strong>{voter.name}</strong>
+                    <em>{formatNumber(voter.votes_cast)}</em>
+                  </li>
+                ))
+              }
+            </ol>
+          </div>
+
+          <div class="mini-list-card">
+            <div class="mini-list-card__head">
+              <span class="small-label">Pages created</span>
+              <h3>创建页面最多的人</h3>
+            </div>
+            <ol class="mini-list">
+              {
+                topCreators.map((creator, index) => (
+                  <li>
+                    <span>{String(index + 1).padStart(2, '0')}</span>
+                    <strong>{creator.name}</strong>
+                    <em>{formatNumber(creator.pages_created)}</em>
+                  </li>
+                ))
+              }
+            </ol>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-tail">
+        <a class="arrow-link" href={url('/forum/')}>继续看论坛</a>
+        <a class="arrow-link" href={url('/content/')}>回到内容图谱</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .community-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .community-strip__item {
+    padding: 1.35rem 1.2rem 1.3rem 0;
+    border-right: 1px solid var(--line);
+  }
+
+  .community-strip__item:not(:first-child) {
+    padding-left: 1.2rem;
+  }
+
+  .community-strip__item:last-child {
+    border-right: 0;
+  }
+
+  .community-strip__item span {
+    display: block;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .community-strip__item strong {
+    display: block;
+    margin-top: 0.55rem;
+    font-family: var(--font-serif);
+    font-size: clamp(2.2rem, 4vw, 3.5rem);
+    font-weight: 450;
+    letter-spacing: -0.055em;
+    line-height: 0.88;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .community-strip__item small {
+    display: block;
+    margin-top: 0.55rem;
+    color: var(--muted-light);
+    font-size: 0.61rem;
+    line-height: 1.5;
+  }
+
+  .community-strip__item--accent strong {
+    color: var(--orange);
+  }
+
+  .community-note {
+    max-width: 82ch;
+    margin-top: 1.2rem;
+    color: var(--muted);
+    font-size: 0.7rem;
+    line-height: 1.75;
+  }
+
+  .community-duo {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: 1rem;
+  }
+
+  .community-duo :global(.chart-panel) {
+    height: 100%;
+  }
+
+  .vote-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
+    gap: 1rem;
+    align-items: stretch;
+  }
+
+  .vote-side {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .mini-list-card {
+    padding: 1rem 1.05rem 0.55rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: rgba(255, 253, 247, 0.36);
+  }
+
+  .mini-list-card__head h3 {
+    margin-top: 0.35rem;
+    font-size: 1.04rem;
+    letter-spacing: -0.03em;
+  }
+
+  .mini-list {
+    margin: 0.9rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .mini-list li {
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+    gap: 0.6rem;
+    align-items: center;
+    padding: 0.55rem 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .mini-list li > span {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.47rem;
+  }
+
+  .mini-list strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+
+  .mini-list em {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .section-tail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem 2.5rem;
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  @media (max-width: 1000px) {
+    .community-duo,
+    .vote-layout {
+      grid-template-columns: 1fr;
+    }
+
+    .vote-side {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .community-strip {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .community-strip__item,
+    .community-strip__item:not(:first-child) {
+      padding: 1rem 0.8rem 1rem 0;
+    }
+
+    .community-strip__item:nth-child(2n) {
+      padding-left: 0.8rem;
+      border-right: 0;
+    }
+
+    .community-strip__item:nth-child(2n + 1) {
+      border-right: 1px solid var(--line);
+    }
+
+    .community-strip__item:nth-child(-n + 2) {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .community-strip__item strong {
+      font-size: 2.3rem;
+    }
+
+    .vote-side {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

@@ -1,0 +1,688 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import pagesDetail from '../../data/pages-detail.json';
+import people from '../../data/people.json';
+import { SITE, url, formatNumber, formatTimestamp, compactNumber } from '../../lib/site';
+
+interface HistoryPoint {
+  n: number;
+  t: number;
+  a: number | null;
+  c: number;
+}
+
+interface PageDetail {
+  page_id: number;
+  name: string;
+  title: string;
+  category: string;
+  category_label: string;
+  tags: string[];
+  created: number;
+  created_label: string;
+  updated: number;
+  updated_label: string;
+  created_by: number | null;
+  created_by_info: { id: number | null; name: string; username: string | null };
+  last_author: number | null;
+  last_author_info: { id: number | null; name: string; username: string | null };
+  revision_count: number;
+  latest_revision: number;
+  chars: number;
+  bytes: number;
+  votes_up: number;
+  votes_down: number;
+  votes_net: number;
+  files_count: number;
+  files_bytes: number;
+  locked: boolean;
+  forum_thread: number | null;
+  top_authors: Array<{ id: number; name: string; username: string | null; count: number }>;
+  revision_users: number;
+  history: HistoryPoint[];
+}
+
+const peopleById = people as Record<string, { id: number | null; name: string; username: string | null }>;
+
+export function getStaticPaths() {
+  const pages = (pagesDetail as { pages: Record<string, PageDetail> }).pages;
+  return Object.entries(pages).map(([id, page]) => ({
+    params: { id },
+    props: { page },
+  }));
+}
+
+function downsample<T>(items: T[], maxPoints: number): T[] {
+  if (items.length <= maxPoints) return items;
+  const result: T[] = [];
+  for (let i = 0; i < maxPoints; i += 1) {
+    result.push(items[Math.round((i / (maxPoints - 1)) * (items.length - 1))]);
+  }
+  return result;
+}
+
+const { page } = Astro.props as { page: PageDetail };
+const history = [...page.history].sort((a, b) => a.n - b.n);
+const sampled = downsample(history, 180);
+const chars = sampled.map((point) => point.c);
+const maxChars = Math.max(...chars, 1);
+const minChars = Math.min(...chars, 0);
+const width = 1000;
+const height = 220;
+const padTop = 18;
+const baseY = height - 18;
+const plotHeight = baseY - padTop;
+const range = Math.max(maxChars - minChars, 1);
+const sparkline = {
+  width,
+  height,
+  baseY,
+  points: sampled.map((point, index) => {
+    const x = sampled.length === 1 ? width / 2 : (index / (sampled.length - 1)) * width;
+    const y = baseY - ((point.c - minChars) / range) * plotHeight;
+    return { x, y };
+  }),
+  line: sampled
+    .map((point, index) => {
+      const x = sampled.length === 1 ? width / 2 : (index / (sampled.length - 1)) * width;
+      const y = baseY - ((point.c - minChars) / range) * plotHeight;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' '),
+  area: '',
+  minChars,
+  maxChars,
+};
+sparkline.area = `${sparkline.points[0]?.x.toFixed(1) ?? 0},${baseY} ${sparkline.line} ${sparkline.points[sparkline.points.length - 1]?.x.toFixed(1) ?? 0},${baseY}`;
+
+const recent = [...history].sort((a, b) => b.n - a.n).slice(0, 12);
+const originalUrl = `${SITE.siteUrl}/${encodeURI(page.name)}`;
+const categoryLink = url(`/pages/?category=${encodeURIComponent(page.category)}`);
+const lastUpdated = formatTimestamp(page.updated, true);
+const created = formatTimestamp(page.created, true);
+const fileSize =
+  page.files_bytes >= 1_000_000
+    ? `${(page.files_bytes / 1_000_000).toFixed(1)} MB`
+    : `${formatNumber(page.files_bytes)} B`;
+
+function authorName(id: number | null) {
+  if (id === null) return '匿名用户';
+  return peopleById[String(id)]?.name || `用户 ${id}`;
+}
+---
+
+<BaseLayout
+  title={`${page.title} | R-The Backrooms 页面档案`}
+  description={`查看 ${page.title} 的修订历史、编辑者、评分、标签与正文字符变化。`}
+>
+  <section class="detail-hero">
+    <div class="container">
+      <div class="detail-hero__top">
+        <a class="detail-back" href={url('/pages/')}>← 全部页面</a>
+        <span class="detail-hero__id">PAGE ID {page.page_id}</span>
+      </div>
+
+      <div class="detail-hero__grid">
+        <div>
+          <p class="eyebrow">{page.category_label}</p>
+          <h1>{page.title}</h1>
+          <p class="detail-hero__name">{page.name}</p>
+          <div class="detail-hero__tags">
+            {page.tags.map((tag) => <a href={url(`/pages/?tag=${encodeURIComponent(tag)}`)} class="chip">{tag}</a>)}
+            {page.locked && <span class="chip chip--lime">已锁定</span>}
+          </div>
+        </div>
+
+        <div class="detail-hero__actions">
+          <a class="button" href={originalUrl} target="_blank" rel="noreferrer">在原站打开 <span aria-hidden="true">↗</span></a>
+          {page.forum_thread && (
+            <a class="button button--ghost" href={`${SITE.siteUrl}/forum/t-${page.forum_thread}`} target="_blank" rel="noreferrer">讨论帖 <span aria-hidden="true">↗</span></a>
+          )}
+        </div>
+      </div>
+
+      <dl class="detail-stats">
+        <div><dt>修订</dt><dd>{formatNumber(page.revision_count)}</dd></div>
+        <div><dt>正文字符</dt><dd>{compactNumber(page.chars, 1)}</dd></div>
+        <div><dt>净评分</dt><dd>{page.votes_net > 0 ? '+' : ''}{formatNumber(page.votes_net)}</dd></div>
+        <div><dt>赞成 / 反对</dt><dd>{formatNumber(page.votes_up)} / {formatNumber(page.votes_down)}</dd></div>
+        <div><dt>附件</dt><dd>{formatNumber(page.files_count)}</dd></div>
+        <div><dt>编辑者</dt><dd>{formatNumber(page.revision_users)}</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="section detail-content">
+    <div class="container detail-grid">
+      <div class="detail-main">
+        <section class="panel detail-chart-panel" aria-labelledby="detail-chart-title">
+          <div class="detail-panel-head">
+            <div>
+              <p class="eyebrow">Revision history</p>
+              <h2 id="detail-chart-title">一个页面的字符曲线</h2>
+            </div>
+            <span class="detail-panel-head__meta">{formatNumber(page.latest_revision + 1)} 个版本 · 采样展示</span>
+          </div>
+
+          {history.length > 1 ? (
+            <div class="detail-chart-wrap">
+              <svg class="detail-chart" viewBox={`0 0 ${sparkline.width} ${sparkline.height}`} role="img" aria-label={`${page.title} 的正文长度随修订变化，从 ${formatNumber(history[0].c)} 字符到 ${formatNumber(page.chars)} 字符。`}>
+                <defs>
+                  <linearGradient id={`fill-${page.page_id}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#d8f24f" stop-opacity="0.62" />
+                    <stop offset="1" stop-color="#d8f24f" stop-opacity="0.05" />
+                  </linearGradient>
+                </defs>
+                <line x1="0" x2={sparkline.width} y1={sparkline.baseY} y2={sparkline.baseY} stroke="rgba(23,26,21,.16)" stroke-width="1" />
+                <polygon points={sparkline.area} fill={`url(#fill-${page.page_id})`} />
+                <polyline points={sparkline.line} fill="none" stroke="#171a15" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+                {sparkline.points.length > 0 && (
+                  <circle cx={sparkline.points[sparkline.points.length - 1].x} cy={sparkline.points[sparkline.points.length - 1].y} r="5" fill="#e8753b" stroke="#fbf9f3" stroke-width="2" />
+                )}
+              </svg>
+              <div class="detail-chart-labels">
+                <span>首次修订 · {formatNumber(history[0].c)} 字符</span>
+                <span>当前 · {formatNumber(page.chars)} 字符</span>
+              </div>
+            </div>
+          ) : (
+            <p class="note">这个页面只有一次修订，字符曲线暂无变化。</p>
+          )}
+        </section>
+
+        <section class="panel detail-history" aria-labelledby="detail-history-title">
+          <div class="detail-panel-head">
+            <div>
+              <p class="eyebrow">Latest edits</p>
+              <h2 id="detail-history-title">最近 {Math.min(12, recent.length)} 次修订</h2>
+            </div>
+            <span class="detail-panel-head__meta">共 {formatNumber(page.revision_count)} 次</span>
+          </div>
+
+          <div class="history-table-wrap">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th scope="col">版本</th>
+                  <th scope="col">时间</th>
+                  <th scope="col">编辑者</th>
+                  <th scope="col">字符</th>
+                </tr>
+              </thead>
+              <tbody>
+                {
+                  recent.map((revision) => (
+                    <tr>
+                      <td>rev. {revision.n}</td>
+                      <td>{formatTimestamp(revision.t, true)}</td>
+                      <td>{authorName(revision.a)}</td>
+                      <td>{formatNumber(revision.c)}</td>
+                    </tr>
+                  ))
+                }
+              </tbody>
+            </table>
+          </div>
+          {page.revision_count > 12 && <p class="detail-history__note">仅展示最近 12 条；完整历史可在原站页面查看。</p>}
+        </section>
+      </div>
+
+      <aside class="detail-side">
+        <section class="panel detail-side-card">
+          <p class="small-label">Page facts</p>
+          <dl class="facts-list">
+            <div><dt>创建</dt><dd>{created}</dd></div>
+            <div><dt>最后更新</dt><dd>{lastUpdated}</dd></div>
+            <div><dt>创建者</dt><dd>{page.created_by_info.name}</dd></div>
+            <div><dt>最后编辑</dt><dd>{page.last_author_info.name}</dd></div>
+            <div><dt>命名空间</dt><dd><a class="text-link" href={categoryLink}>{page.category_label}</a></dd></div>
+          </dl>
+        </section>
+
+        <section class="panel detail-side-card">
+          <p class="small-label">Top editors</p>
+          <ol class="editor-list">
+            {
+              page.top_authors.map((author, index) => (
+                <li>
+                  <span>{String(index + 1).padStart(2, '0')}</span>
+                  <strong>{author.name}</strong>
+                  <em>{formatNumber(author.count)}</em>
+                </li>
+              ))
+            }
+          </ol>
+        </section>
+
+        <div class="detail-files">
+          <span class="small-label">Attachments</span>
+          <strong>{formatNumber(page.files_count)}</strong>
+          <span>{page.files_count > 0 ? fileSize : '无附件'}</span>
+        </div>
+
+        <section class="detail-side-note">
+          <p>页面正文没有在此复制。点击“在原站打开”，可以阅读原始 Wikidot 页面。</p>
+        </section>
+      </aside>
+    </div>
+
+    <div class="container detail-footer">
+      <a class="arrow-link" href={url('/pages/')}>返回页面档案</a>
+      <a class="arrow-link" href={originalUrl} target="_blank" rel="noreferrer">在原站打开</a>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .detail-hero {
+    padding-block: 1.3rem clamp(2rem, 4vw, 3.5rem);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .detail-hero__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .detail-back {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+    transition: color 160ms ease;
+  }
+
+  .detail-back:hover {
+    color: var(--orange);
+  }
+
+  .detail-hero__id {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    letter-spacing: 0.06em;
+  }
+
+  .detail-hero__grid {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+    padding-top: 1.8rem;
+  }
+
+  .detail-hero h1 {
+    max-width: 18ch;
+    margin-top: 0.8rem;
+    font-size: clamp(2.6rem, 6.2vw, 5.9rem);
+    line-height: 0.92;
+    letter-spacing: -0.06em;
+  }
+
+  .detail-hero__name {
+    margin-top: 0.85rem;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.01em;
+  }
+
+  .detail-hero__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 1rem;
+  }
+
+  .detail-hero__tags .chip:hover {
+    border-color: var(--line-strong);
+    background: var(--surface);
+  }
+
+  .detail-hero__actions {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .detail-stats {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    margin: clamp(2rem, 4vw, 3.2rem) 0 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .detail-stats > div {
+    padding: 0.85rem 0.9rem 0.85rem 0;
+    border-right: 1px solid var(--line);
+  }
+
+  .detail-stats > div:not(:first-child) {
+    padding-left: 0.9rem;
+  }
+
+  .detail-stats > div:last-child {
+    border-right: 0;
+  }
+
+  .detail-stats dt {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.51rem;
+    letter-spacing: 0.04em;
+  }
+
+  .detail-stats dd {
+    margin: 0.4rem 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(1.45rem, 2.4vw, 2.1rem);
+    line-height: 0.9;
+    letter-spacing: -0.04em;
+  }
+
+  .detail-content {
+    padding-top: clamp(2rem, 4vw, 3rem);
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(250px, 0.5fr);
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .detail-main {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .detail-chart-panel,
+  .detail-history,
+  .detail-side-card {
+    padding: clamp(1rem, 2vw, 1.35rem);
+  }
+
+  .detail-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem 1.2rem;
+  }
+
+  .detail-panel-head h2 {
+    margin-top: 0.45rem;
+    font-size: clamp(1.3rem, 2.2vw, 1.7rem);
+    letter-spacing: -0.04em;
+  }
+
+  .detail-panel-head__meta {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    letter-spacing: 0.03em;
+  }
+
+  .detail-chart-wrap {
+    margin-top: 1.4rem;
+  }
+
+  .detail-chart {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .detail-chart-labels {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: -0.2rem;
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+  }
+
+  .detail-history {
+    min-width: 0;
+  }
+
+  .history-table-wrap {
+    margin-top: 1.1rem;
+    overflow-x: auto;
+  }
+
+  .history-table {
+    width: 100%;
+    min-width: 500px;
+    border-collapse: collapse;
+    font-size: 0.68rem;
+  }
+
+  .history-table th,
+  .history-table td {
+    padding: 0.62rem 0.65rem;
+    border-top: 1px solid var(--line);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .history-table th {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.49rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+  }
+
+  .history-table td:first-child {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+  }
+
+  .history-table td:nth-child(2) {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+  }
+
+  .history-table td:nth-child(3) {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .history-table td:last-child {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+  }
+
+  .detail-history__note {
+    margin-top: 0.6rem;
+    color: var(--muted-light);
+    font-size: 0.6rem;
+  }
+
+  .detail-side {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .facts-list {
+    display: grid;
+    gap: 0.7rem;
+    margin: 1rem 0 0;
+  }
+
+  .facts-list div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.8rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .facts-list dt {
+    color: var(--muted-light);
+    font-size: 0.62rem;
+  }
+
+  .facts-list dd {
+    margin: 0;
+    color: var(--ink-soft);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    text-align: right;
+  }
+
+  .facts-list a {
+    font-family: var(--font-sans);
+  }
+
+  .editor-list {
+    display: grid;
+    gap: 0.1rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .editor-list li {
+    display: grid;
+    grid-template-columns: 1.15rem minmax(0, 1fr) auto;
+    gap: 0.55rem;
+    align-items: center;
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .editor-list li > span {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+  }
+
+  .editor-list strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+
+  .editor-list em {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    font-style: normal;
+  }
+
+  .detail-files {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 1rem 1.05rem;
+    border-radius: var(--radius);
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .detail-files .small-label {
+    color: rgba(251, 249, 243, 0.55);
+  }
+
+  .detail-files strong {
+    margin-left: auto;
+    color: var(--acid);
+    font-family: var(--font-serif);
+    font-size: 2rem;
+    font-weight: 450;
+    line-height: 1;
+  }
+
+  .detail-files > span:last-child {
+    color: rgba(251, 249, 243, 0.55);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+  }
+
+  .detail-side-note p {
+    color: var(--muted);
+    font-size: 0.64rem;
+    line-height: 1.75;
+  }
+
+  .detail-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem 2.5rem;
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  @media (max-width: 1000px) {
+    .detail-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .detail-side {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .detail-side-note {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .detail-hero__grid {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 1.3rem;
+    }
+
+    .detail-hero h1 {
+      font-size: clamp(2.5rem, 13vw, 4.5rem);
+    }
+
+    .detail-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .detail-stats > div,
+    .detail-stats > div:not(:first-child) {
+      padding: 0.8rem 0.7rem 0.8rem 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .detail-stats > div:nth-child(2n) {
+      padding-left: 0.7rem;
+      border-right: 0;
+    }
+
+    .detail-side {
+      grid-template-columns: 1fr;
+    }
+
+    .detail-side-note {
+      grid-column: auto;
+    }
+
+    .detail-chart-labels {
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+  }
+</style>

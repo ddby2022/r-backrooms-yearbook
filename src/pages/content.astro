@@ -1,0 +1,904 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import Chart from '../components/Chart.astro';
+import yearbook from '../data/yearbook.json';
+import { url, formatNumber, compactNumber } from '../lib/site';
+import {
+  COLORS,
+  MONO_FONT,
+  CHART_FONT,
+  barSeries,
+  categoryAxis,
+  grid,
+  legend,
+  valueAxis,
+  hexToRgba,
+} from '../lib/charts';
+
+const content = yearbook.content;
+const categories = content.categories;
+const topTags = content.tags.slice(0, 15);
+const features = content.features
+  .filter((feature) => !['include', 'module', 'rate', 'css', 'listpages', 'listusers', 'forum'].includes(feature.key))
+  .slice(0, 12);
+const modules = content.modules.slice(0, 8);
+const includes = content.includes;
+const scatter = content.scatter;
+const voted = scatter.filter((page) => page.up + page.down > 0);
+const sortedChars = scatter.map((page) => page.chars).sort((a, b) => a - b);
+const medianChars = sortedChars[Math.floor(sortedChars.length / 2)];
+const midLengthPages = scatter.filter((page) => page.chars >= 1000 && page.chars < 10000).length;
+const midLengthShare = ((midLengthPages / scatter.length) * 100).toFixed(1);
+
+const topCategories = categories.slice(0, 10);
+const restCategories = categories.slice(10);
+const chartCategories = [
+  ...topCategories,
+  {
+    key: 'other',
+    label: `其他 ${restCategories.length} 个`,
+    pages: restCategories.reduce((sum, category) => sum + category.pages, 0),
+    revisions: restCategories.reduce((sum, category) => sum + category.revisions, 0),
+  },
+];
+
+const categoryOption = {
+  grid: grid({ left: 8, right: 34, top: 12, bottom: 8 }),
+  xAxis: valueAxis({
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9 },
+  }),
+  yAxis: {
+    type: 'category',
+    inverse: true,
+    data: chartCategories.map((category) => category.label),
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: { color: COLORS.ink, fontFamily: CHART_FONT, fontSize: 10, margin: 14 },
+  },
+  series: [
+    {
+      name: '页面数',
+      type: 'bar',
+      barWidth: 14,
+      data: chartCategories.map((category, index) => ({
+        value: category.pages,
+        itemStyle: {
+          color:
+            category.key === '_main'
+              ? COLORS.orange
+              : index < 4
+                ? COLORS.ink
+                : hexToRgba(COLORS.ink, 0.44),
+          borderRadius: [0, 5, 5, 0],
+        },
+      })),
+      label: {
+        show: true,
+        position: 'right',
+        color: COLORS.muted,
+        fontFamily: MONO_FONT,
+        fontSize: 9,
+      },
+    },
+  ],
+};
+
+const categoryTable = {
+  columns: ['命名空间', '页面数', '占比', '修订'],
+  rows: chartCategories.map((category) => [
+    category.label,
+    formatNumber(category.pages),
+    `${((category.pages / yearbook.overview.headline.pages) * 100).toFixed(2)}%`,
+    formatNumber(category.revisions),
+  ]),
+};
+
+const tagOption = {
+  grid: grid({ left: 8, right: 32, top: 10, bottom: 8 }),
+  xAxis: valueAxis({
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9 },
+  }),
+  yAxis: {
+    type: 'category',
+    inverse: true,
+    data: topTags.map((tag) => tag.name),
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: { color: COLORS.ink, fontFamily: CHART_FONT, fontSize: 10, margin: 12 },
+  },
+  series: [
+    {
+      name: '页面数',
+      type: 'bar',
+      barWidth: 12,
+      data: topTags.map((tag, index) => ({
+        value: tag.count,
+        itemStyle: {
+          color: index < 3 ? COLORS.orange : hexToRgba(COLORS.ink, 0.68),
+          borderRadius: [0, 5, 5, 0],
+        },
+      })),
+      label: {
+        show: true,
+        position: 'right',
+        color: COLORS.muted,
+        fontFamily: MONO_FONT,
+        fontSize: 9,
+      },
+    },
+  ],
+};
+
+const tagTable = {
+  columns: ['标签', '使用页面数'],
+  rows: topTags.map((tag) => [tag.name, formatNumber(tag.count)]),
+};
+
+const lengthLabels = ['0', '1–499', '500–999', '1–2k', '2–5k', '5–10k', '10–20k', '20k+'];
+const lengthOption = {
+  grid: grid({ top: 22, right: 10, left: 10, bottom: 8 }),
+  xAxis: categoryAxis(lengthLabels, {
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 8.5, margin: 12, interval: 0 },
+  }),
+  yAxis: valueAxis({
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9 },
+  }),
+  series: [
+    barSeries('页面数', content.length_buckets.map((bucket) => bucket.count), {
+      barMaxWidth: 32,
+      itemStyle: { color: COLORS.ink, borderRadius: [4, 4, 0, 0] },
+      label: {
+        show: true,
+        position: 'top',
+        color: COLORS.muted,
+        fontFamily: MONO_FONT,
+        fontSize: 9,
+      },
+    }),
+  ],
+};
+
+const lengthTable = {
+  columns: ['区间（字符）', '页面数'],
+  rows: content.length_buckets.map((bucket) => [bucket.label, formatNumber(bucket.count)]),
+};
+
+function scatterPoint(page: (typeof voted)[number]) {
+  return {
+    name: `${page.title} · ${formatNumber(page.chars)} 字符 · 净分 ${page.net >= 0 ? '+' : ''}${page.net}`,
+    value: [page.chars, page.net],
+    page_id: page.page_id,
+  };
+}
+
+const mainScatter = voted.filter((page) => page.category === '_main').map(scatterPoint);
+const otherScatter = voted.filter((page) => page.category !== '_main').map(scatterPoint);
+
+const scatterOption = {
+  grid: grid({ top: 48, right: 18, left: 20, bottom: 34 }),
+  legend: legend({ data: ['主命名空间', '其他命名空间'], top: 0, left: 0, right: 'auto' }),
+  tooltip: { trigger: 'item', formatter: '{b}' },
+  xAxis: {
+    type: 'value',
+    name: '正文字符',
+    nameLocation: 'middle',
+    nameGap: 30,
+    nameTextStyle: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9 },
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9 },
+    splitLine: { lineStyle: { color: COLORS.line, type: 'dashed' } },
+  },
+  yAxis: {
+    type: 'value',
+    name: '净评分',
+    nameTextStyle: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9 },
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: { color: COLORS.muted, fontFamily: MONO_FONT, fontSize: 9 },
+    splitLine: { lineStyle: { color: COLORS.line, type: 'dashed' } },
+  },
+  series: [
+    {
+      name: '主命名空间',
+      type: 'scatter',
+      data: mainScatter,
+      symbolSize: 6.5,
+      itemStyle: { color: COLORS.ink, opacity: 0.42 },
+      emphasis: { itemStyle: { opacity: 1 } },
+      markLine: {
+        silent: true,
+        symbol: 'none',
+        lineStyle: { color: COLORS.orange, type: 'dashed', width: 1 },
+        label: { show: false },
+        data: [{ yAxis: 0 }],
+      },
+    },
+    {
+      name: '其他命名空间',
+      type: 'scatter',
+      data: otherScatter,
+      symbol: 'diamond',
+      symbolSize: 7,
+      itemStyle: { color: COLORS.orange, opacity: 0.7 },
+      emphasis: { itemStyle: { opacity: 1 } },
+    },
+  ],
+};
+
+const scatterTable = {
+  columns: ['页面', '正文字符', '净评分'],
+  rows: content.top_by_rating.slice(0, 12).map((page) => [
+    page.title,
+    formatNumber(page.chars),
+    `${page.net >= 0 ? '+' : ''}${page.net}`,
+  ]),
+};
+
+const featureList = features.map((feature) => ({ ...feature, width: (feature.count / features[0].count) * 100 }));
+const moduleList = modules.map((module) => ({ ...module, width: (module.count / modules[0].count) * 100 }));
+const externalSites = includes.top_external_sites.map((site) => ({
+  ...site,
+  width: (site.count / includes.top_external_sites[0].count) * 100,
+}));
+
+const ratingList = content.top_by_rating.slice(0, 8);
+const lengthList = content.top_by_length.slice(0, 8);
+const revisionList = content.top_by_revisions.slice(0, 8);
+---
+
+<BaseLayout
+  title="内容图谱 | R-The Backrooms 数据年鉴"
+  description="21 个命名空间、244 个标签、1,498 个页面的内容结构，以及评分、篇幅与跨站 include 依赖分析。"
+>
+  <PageHero
+    index="02"
+    section="Content"
+    title="内容图谱"
+    lede="这座站点由 21 个命名空间、244 个标签和 1,498 个页面构成。它不是一篇文章，而是一整套被共同维护的内容系统。"
+    asideLabel="标签"
+    asideValue={formatNumber(content.tag_unique)}
+    asideUnit="个不同标签"
+    asideNote={`${formatNumber(content.tag_total)} 次标签使用；${formatNumber(categories.length)} 个命名空间，${formatNumber(yearbook.overview.headline.pages)} 个页面。`}
+  />
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">The shape of content</p>
+          <h2 class="section-title">内容不是平的，<em>它有地形</em></h2>
+          <p class="section-copy">
+            页面被分进不同的命名空间：有的用于作品，有的用于版式、索引、组件，或保存被删除的历史。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <p>分类按页面名中的冒号前缀统计；“主命名空间”指没有前缀的页面。</p>
+        </div>
+      </div>
+
+      <Chart
+        id="category-map"
+        index="01 / Namespaces"
+        title="内容版图：一个主命名空间，二十个支撑结构"
+        insight={`主命名空间包含 ${formatNumber(categories[0].pages)} 个页面，占全站的 ${categories[0].share.toFixed(1)}%。其余命名空间主要承载索引、版式、组件、片段与被删除的页面。`}
+        option={categoryOption}
+        table={categoryTable}
+        height={450}
+        note="页面数按当前归档计算；修订数包含该命名空间下全部页面的历史修订。"
+      />
+    </div>
+  </section>
+
+  <section class="section section--tight">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">Tags & scale</p>
+          <h2 class="section-title">标签是站点的<em>共同语言</em></h2>
+          <p class="section-copy">
+            244 个标签中，既有“原创”“层级”这样的分类，也有“e68”“神秘”“格式错乱”这样的群体记忆。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <p>标签统计使用页面当前版本；一个页面可以同时带有多个标签。</p>
+        </div>
+      </div>
+
+      <div class="content-duo">
+        <Chart
+          id="tag-cloud"
+          index="02 / Tags"
+          title="最常被使用的标签"
+          insight={`“原创”出现在 ${formatNumber(topTags[0].count)} 个页面上；紧随其后的是“层级”。标签既标记题材，也标记写作阶段和内容状态。`}
+          option={tagOption}
+          table={tagTable}
+          height={460}
+          note="仅展示使用次数最高的 15 个标签；完整的 244 个标签可在页面档案中按标签检索。"
+        />
+
+        <Chart
+          id="Length-distribution"
+          index="03 / Scale"
+          title="页面通常有多长？"
+          insight={`页面长度的中位数是 ${formatNumber(medianChars)} 字符；近 ${midLengthShare}% 的页面落在 1,000–9,999 字符之间。`}
+          option={lengthOption}
+          table={lengthTable}
+          height={460}
+          note="长度为当前修订的 Wiki 源码字符数，包含标记、模板与空格；不是纯文本字数。"
+        />
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">Rating & length</p>
+          <h2 class="section-title">评分与篇幅，<em>并不成正比</em></h2>
+          <p class="section-copy">
+            每个点是一个曾获得投票的页面。横轴是当前修订的代码长度，纵轴是净评分（赞成减去反对）。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <p>只有获得过至少一票的 {formatNumber(voted.length)} 个页面出现在散点图中；评分是快照状态，没有历史时间序列。</p>
+        </div>
+      </div>
+
+      <Chart
+        id="rating-length"
+        index="04 / Rating"
+        title="长页面，不一定得到更高分"
+        insight={`有投票的 ${formatNumber(voted.length)} 个页面中，篇幅与净评分的相关性很弱：最高分的“${content.top_by_rating[0].title}”只有 ${formatNumber(content.top_by_rating[0].chars)} 字符。`}
+        option={scatterOption}
+        table={scatterTable}
+        height={430}
+        note="数据表展示净评分最高的 12 个页面；完整页面统计可在“页面档案”检索。相关性不等于因果关系。"
+      />
+    </div>
+  </section>
+
+  <section class="section section--tight dependency-section">
+    <div class="container">
+      <div class="dependency-panel">
+        <div class="dependency-copy">
+          <p class="eyebrow">Dependencies</p>
+          <h2>站点的版式，<em>也住在别处。</em></h2>
+          <p>
+            页面里的 <code>[[include]]</code> 让一个页面可以借用另一个页面的版式、组件或文本。
+            {formatNumber(includes.total)} 次引用中，有 {formatNumber(includes.external)} 次指向其他 Wikidot 站点。
+          </p>
+          <div class="dependency-stats">
+            <div>
+              <strong>{formatNumber(includes.total)}</strong>
+              <span>include 引用</span>
+            </div>
+            <div>
+              <strong>{formatNumber(includes.external)}</strong>
+              <span>跨站引用</span>
+            </div>
+            <div>
+              <strong>{formatNumber(includes.external_sites)}</strong>
+              <span>外部站点</span>
+            </div>
+            <div>
+              <strong>{formatNumber(includes.pages)}</strong>
+              <span>涉及页面</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="dependency-sites">
+          <p class="dependency-sites__title">被引用最多的外部站点</p>
+          {
+            externalSites.map((site, index) => (
+              <div class="dependency-site">
+                <div class="dependency-site__top">
+                  <span>{String(index + 1).padStart(2, '0')} / {site.site}</span>
+                  <strong>{formatNumber(site.count)}</strong>
+                </div>
+                <div class="dependency-site__bar">
+                  <span style={`width:${site.width}%`}></span>
+                </div>
+              </div>
+            ))
+          }
+          <p class="dependency-sites__note">
+            此外还有 {formatNumber(includes.local)} 次本地 include 与 {formatNumber(includes.self)} 次以本站域名书写的引用。
+            本地目标中另有 {formatNumber(includes.missing_local.length)} 个名称未出现在当前快照中。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">How it is written</p>
+          <h2 class="section-title">一座站点，<em>用这些方式搭建</em></h2>
+          <p class="section-copy">
+            这些不是抽象的技术指标，而是理解站点版式、移动端兼容与迁移成本的线索。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <p>统计基于当前 {formatNumber(yearbook.overview.headline.pages)} 个页面的最新修订。标记、模块与 include 会随源码一起保留。</p>
+        </div>
+      </div>
+
+      <div class="writing-grid">
+        <div class="writing-panel">
+          <div class="writing-panel__head">
+            <span class="small-label">Markup</span>
+            <h3>最常用的 Wiki 标记</h3>
+          </div>
+          <ul class="bar-list">
+            {
+              featureList.map((feature) => (
+                <li>
+                  <div class="bar-list__label">
+                    <span>{feature.label}</span>
+                    <strong>{formatNumber(feature.count)}</strong>
+                  </div>
+                  <div class="bar-list__track"><span style={`width:${feature.width}%`}></span></div>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+
+        <div class="writing-panel">
+          <div class="writing-panel__head">
+            <span class="small-label">Modules</span>
+            <h3>动态模块</h3>
+          </div>
+          <ul class="bar-list">
+            {
+              moduleList.map((module) => (
+                <li>
+                  <div class="bar-list__label">
+                    <span>{module.name}</span>
+                    <strong>{formatNumber(module.count)}</strong>
+                  </div>
+                  <div class="bar-list__track bar-list__track--orange"><span style={`width:${module.width}%`}></span></div>
+                </li>
+              ))
+            }
+          </ul>
+          <p class="writing-panel__note">
+            动态模块依赖引擎实现。迁移到静态站点或其他 Wiki 引擎时，ListPages、Rate、CSS 等模块通常需要替换，而不仅是搬运文本。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section rankings-section section-rule">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">Leaders</p>
+          <h2 class="section-title">内容里的<em>几个坐标</em></h2>
+          <p class="section-copy">评分、篇幅与修订次数，分别从不同方向测量一个页面在站点中的位置。</p>
+        </div>
+      </div>
+
+      <div class="ranking-grid">
+        <div class="ranking-card">
+          <div class="ranking-card__head">
+            <span class="small-label">Highest rated</span>
+            <h3>净评分最高</h3>
+          </div>
+          <ol>
+            {
+              ratingList.map((page, index) => (
+                <li>
+                  <span class="ranking-card__index">{String(index + 1).padStart(2, '0')}</span>
+                  <a href={url(`/pages/${page.page_id}/`)}>
+                    <strong>{page.title}</strong>
+                    <small>{formatNumber(page.chars)} 字符</small>
+                  </a>
+                  <span class="ranking-card__score">+{page.net}</span>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+
+        <div class="ranking-card">
+          <div class="ranking-card__head">
+            <span class="small-label">Longest</span>
+            <h3>正文最长</h3>
+          </div>
+          <ol>
+            {
+              lengthList.map((page, index) => (
+                <li>
+                  <span class="ranking-card__index">{String(index + 1).padStart(2, '0')}</span>
+                  <a href={url(`/pages/${page.page_id}/`)}>
+                    <strong>{page.title}</strong>
+                    <small>{formatNumber(page.revisions)} 次修订</small>
+                  </a>
+                  <span class="ranking-card__score">{compactNumber(page.chars, 1)}</span>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+
+        <div class="ranking-card">
+          <div class="ranking-card__head">
+            <span class="small-label">Most edited</span>
+            <h3>修订最多</h3>
+          </div>
+          <ol>
+            {
+              revisionList.map((page, index) => (
+                <li>
+                  <span class="ranking-card__index">{String(index + 1).padStart(2, '0')}</span>
+                  <a href={url(`/pages/${page.page_id}/`)}>
+                    <strong>{page.title}</strong>
+                    <small>{page.updated_label}</small>
+                  </a>
+                  <span class="ranking-card__score">{formatNumber(page.revisions)}</span>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+      </div>
+
+      <div class="section-tail">
+        <a class="arrow-link" href={url('/community/')}>继续看社区</a>
+        <a class="arrow-link" href={url('/pages/')}>检索全部 {formatNumber(yearbook.overview.headline.pages)} 个页面</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .content-duo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .content-duo :global(.chart-panel) {
+    height: 100%;
+  }
+
+  .dependency-section {
+    padding-top: 0;
+  }
+
+  .dependency-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+    gap: clamp(2rem, 5vw, 5rem);
+    padding: clamp(1.6rem, 4vw, 3.4rem);
+    border-radius: var(--radius-lg);
+    background: var(--ink);
+    color: var(--paper);
+    overflow: hidden;
+  }
+
+  .dependency-copy .eyebrow,
+  .dependency-sites__title {
+    color: rgba(251, 249, 243, 0.55);
+  }
+
+  .dependency-copy h2 {
+    max-width: 13ch;
+    margin-top: 1.2rem;
+    font-size: clamp(2.3rem, 4.7vw, 4.6rem);
+    line-height: 0.92;
+    letter-spacing: -0.06em;
+  }
+
+  .dependency-copy h2 em {
+    color: var(--acid);
+    font-family: var(--font-serif);
+    font-weight: 450;
+    letter-spacing: -0.02em;
+  }
+
+  .dependency-copy > p:not(.eyebrow) {
+    max-width: 44ch;
+    margin-top: 1.5rem;
+    color: rgba(251, 249, 243, 0.6);
+    font-size: 0.82rem;
+    line-height: 1.85;
+  }
+
+  .dependency-copy code {
+    padding: 0.12rem 0.3rem;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--acid);
+    font-family: var(--font-mono);
+    font-size: 0.76em;
+  }
+
+  .dependency-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 2.2rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid rgba(251, 249, 243, 0.13);
+  }
+
+  .dependency-stats strong {
+    display: block;
+    font-family: var(--font-serif);
+    font-size: clamp(1.8rem, 3vw, 2.8rem);
+    font-weight: 450;
+    letter-spacing: -0.05em;
+    line-height: 0.9;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dependency-stats span {
+    display: block;
+    margin-top: 0.5rem;
+    color: rgba(251, 249, 243, 0.52);
+    font-size: 0.6rem;
+  }
+
+  .dependency-sites {
+    padding-top: 0.2rem;
+  }
+
+  .dependency-sites__title {
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .dependency-site {
+    margin-top: 1rem;
+  }
+
+  .dependency-site__top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    color: rgba(251, 249, 243, 0.58);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+  }
+
+  .dependency-site__top span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dependency-site__top strong {
+    color: var(--paper);
+    font-weight: 500;
+  }
+
+  .dependency-site__bar {
+    height: 0.32rem;
+    margin-top: 0.45rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(251, 249, 243, 0.11);
+  }
+
+  .dependency-site__bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--orange);
+  }
+
+  .dependency-sites__note {
+    margin-top: 1.6rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid rgba(251, 249, 243, 0.12);
+    color: rgba(251, 249, 243, 0.52);
+    font-size: 0.61rem;
+    line-height: 1.75;
+  }
+
+  .writing-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .writing-panel {
+    padding: clamp(1.2rem, 2.4vw, 1.8rem);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: rgba(255, 253, 247, 0.36);
+  }
+
+  .writing-panel__head h3 {
+    margin-top: 0.55rem;
+    font-size: 1.25rem;
+    letter-spacing: -0.03em;
+  }
+
+  .writing-panel__note {
+    margin-top: 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.65rem;
+    line-height: 1.75;
+  }
+
+  .bar-list {
+    display: grid;
+    gap: 0.65rem;
+    margin: 1.4rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bar-list__label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    font-size: 0.67rem;
+  }
+
+  .bar-list__label span {
+    color: var(--ink-soft);
+  }
+
+  .bar-list__label strong {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.59rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bar-list__track {
+    height: 0.2rem;
+    margin-top: 0.3rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(23, 26, 21, 0.08);
+  }
+
+  .bar-list__track span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--green);
+  }
+
+  .bar-list__track--orange span {
+    background: var(--orange);
+  }
+
+  .ranking-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .ranking-card {
+    padding: 1rem 1.05rem 0.4rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: rgba(255, 253, 247, 0.34);
+  }
+
+  .ranking-card__head h3 {
+    margin-top: 0.35rem;
+    font-size: 1.1rem;
+    letter-spacing: -0.03em;
+  }
+
+  .ranking-card ol {
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ranking-card li {
+    display: grid;
+    grid-template-columns: 1.35rem minmax(0, 1fr) auto;
+    gap: 0.6rem;
+    align-items: center;
+    padding: 0.63rem 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .ranking-card__index {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.49rem;
+  }
+
+  .ranking-card a {
+    min-width: 0;
+  }
+
+  .ranking-card a strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  .ranking-card a small {
+    display: block;
+    margin-top: 0.18rem;
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.47rem;
+  }
+
+  .ranking-card a:hover strong {
+    color: var(--orange);
+  }
+
+  .ranking-card__score {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .section-tail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem 2.5rem;
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  @media (max-width: 1000px) {
+    .content-duo,
+    .writing-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .dependency-panel {
+      grid-template-columns: 1fr;
+    }
+
+    .ranking-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .ranking-card:last-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 700px) {
+    .content-duo {
+      gap: 1rem;
+    }
+
+    .dependency-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ranking-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .ranking-card:last-child {
+      grid-column: auto;
+    }
+  }
+</style>

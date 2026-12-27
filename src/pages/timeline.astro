@@ -1,0 +1,861 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import Chart from '../components/Chart.astro';
+import YearBars from '../components/YearBars.astro';
+import yearbook from '../data/yearbook.json';
+import { SITE, url, formatNumber, compactNumber } from '../lib/site';
+import {
+  COLORS,
+  areaStyle,
+  barSeries,
+  categoryAxis,
+  grid,
+  legend,
+  lineSeries,
+  valueAxis,
+  hexToRgba,
+} from '../lib/charts';
+
+const timeline = yearbook.timeline;
+const months = timeline.months;
+const years = timeline.years;
+const milestones = timeline.milestones;
+const peakNewMonth = months.reduce((best, month) => (month.new_pages > best.new_pages ? month : best), months[0]);
+const peakRevisionMonth = months.reduce((best, month) => (month.revisions > best.revisions ? month : best), months[0]);
+const peakEditorMonth = months.reduce((best, month) => (month.active_editors > best.active_editors ? month : best), months[0]);
+const peakPostMonth = months.reduce((best, month) => (month.forum_posts > best.forum_posts ? month : best), months[0]);
+
+const monthLabels = months.map((month) => month.label);
+
+const monthlyOption = {
+  grid: grid({ top: 56, right: 30, left: 14, bottom: 6 }),
+  legend: legend({ data: ['新增页面', '修订'], top: 4 }),
+  xAxis: categoryAxis(monthLabels, {
+    axisLabel: {
+      color: COLORS.muted,
+      fontFamily: '"JetBrains Mono Variable", monospace',
+      fontSize: 9,
+      margin: 14,
+      interval: 11,
+    },
+  }),
+  yAxis: [
+    valueAxis({
+      name: '页面',
+      nameTextStyle: { color: COLORS.muted, fontSize: 10 },
+      axisLabel: { color: COLORS.muted, fontFamily: '"JetBrains Mono Variable", monospace', fontSize: 9 },
+    }),
+    valueAxis({
+      name: '修订',
+      nameTextStyle: { color: COLORS.muted, fontSize: 10 },
+      axisLabel: { color: COLORS.muted, fontFamily: '"JetBrains Mono Variable", monospace', fontSize: 9 },
+      splitLine: { show: false },
+    }),
+  ],
+  series: [
+    barSeries('新增页面', months.map((month) => month.new_pages), {
+      yAxisIndex: 0,
+      barMaxWidth: 9,
+      itemStyle: { color: COLORS.ink, borderRadius: [3, 3, 0, 0] },
+    }),
+    lineSeries('修订', months.map((month) => month.revisions), {
+      yAxisIndex: 1,
+      lineStyle: { color: COLORS.orange, width: 1.8 },
+      itemStyle: { color: COLORS.orange },
+    }),
+  ],
+};
+
+const monthlyTable = {
+  columns: ['月份', '新增页面', '修订', '活跃编辑'],
+  rows: months.map((month) => [
+    month.label,
+    formatNumber(month.new_pages),
+    formatNumber(month.revisions),
+    formatNumber(month.active_editors),
+  ]),
+};
+
+const charactersOption = {
+  grid: grid({ top: 34, right: 14, left: 14, bottom: 6 }),
+  xAxis: categoryAxis(monthLabels, {
+    axisLabel: {
+      color: COLORS.muted,
+      fontFamily: '"JetBrains Mono Variable", monospace',
+      fontSize: 9,
+      margin: 14,
+      interval: 11,
+    },
+  }),
+  yAxis: valueAxis({
+    name: '万字符',
+    nameTextStyle: { color: COLORS.muted, fontSize: 10 },
+    axisLabel: { color: COLORS.muted, fontFamily: '"JetBrains Mono Variable", monospace', fontSize: 9 },
+  }),
+  series: [
+    lineSeries('正文字符', months.map((month) => Number((month.chars_end / 10_000).toFixed(1))), {
+      lineStyle: { color: COLORS.green, width: 2 },
+      itemStyle: { color: COLORS.green },
+      areaStyle: areaStyle(COLORS.green, 0.12),
+      markLine: {
+        silent: true,
+        symbol: 'none',
+        lineStyle: { color: COLORS.orange, type: 'dashed', width: 1 },
+        label: {
+          formatter: '500 万字符',
+          position: 'insideEndTop',
+          color: COLORS.orange,
+          fontFamily: '"JetBrains Mono Variable", monospace',
+          fontSize: 9,
+        },
+        data: [{ yAxis: 500 }],
+      },
+    }),
+  ],
+};
+
+const charactersTable = {
+  columns: ['月份', '正文字符'],
+  rows: months.map((month) => [month.label, formatNumber(month.chars_end)]),
+};
+
+const editorsOption = {
+  grid: grid({ top: 44, right: 14, left: 14, bottom: 6 }),
+  legend: legend({ data: ['活跃编辑', '首次出现'], top: 0, right: 0 }),
+  xAxis: categoryAxis(monthLabels, {
+    axisLabel: {
+      color: COLORS.muted,
+      fontFamily: '"JetBrains Mono Variable", monospace',
+      fontSize: 9,
+      margin: 14,
+      interval: 11,
+    },
+  }),
+  yAxis: valueAxis({
+    axisLabel: { color: COLORS.muted, fontFamily: '"JetBrains Mono Variable", monospace', fontSize: 9 },
+  }),
+  series: [
+    barSeries('活跃编辑', months.map((month) => month.active_editors), {
+      barMaxWidth: 8,
+      itemStyle: { color: hexToRgba(COLORS.ink, 0.16), borderRadius: [2, 2, 0, 0] },
+    }),
+    lineSeries('首次出现', months.map((month) => month.new_editors), {
+      lineStyle: { color: COLORS.orange, width: 1.8 },
+      itemStyle: { color: COLORS.orange },
+    }),
+  ],
+};
+
+const editorsTable = {
+  columns: ['月份', '活跃编辑', '首次出现'],
+  rows: months.map((month) => [
+    month.label,
+    formatNumber(month.active_editors),
+    formatNumber(month.new_editors),
+  ]),
+};
+
+const forumOption = {
+  grid: grid({ top: 56, right: 30, left: 14, bottom: 6 }),
+  legend: legend({ data: ['帖子', '主题'], top: 4 }),
+  xAxis: categoryAxis(monthLabels, {
+    axisLabel: {
+      color: COLORS.muted,
+      fontFamily: '"JetBrains Mono Variable", monospace',
+      fontSize: 9,
+      margin: 14,
+      interval: 11,
+    },
+  }),
+  yAxis: valueAxis({
+    name: '数量',
+    nameTextStyle: { color: COLORS.muted, fontSize: 10 },
+    axisLabel: { color: COLORS.muted, fontFamily: '"JetBrains Mono Variable", monospace', fontSize: 9 },
+  }),
+  series: [
+    barSeries('帖子', months.map((month) => month.forum_posts), {
+      barMaxWidth: 9,
+      itemStyle: { color: hexToRgba(COLORS.green, 0.75), borderRadius: [3, 3, 0, 0] },
+    }),
+    lineSeries('主题', months.map((month) => month.forum_threads), {
+      lineStyle: { color: COLORS.orange, width: 1.8 },
+      itemStyle: { color: COLORS.orange },
+    }),
+  ],
+};
+
+const forumTable = {
+  columns: ['月份', '新主题', '帖子'],
+  rows: months.map((month) => [
+    month.label,
+    formatNumber(month.forum_threads),
+    formatNumber(month.forum_posts),
+  ]),
+};
+
+const yearNotes: Record<number, string> = {
+  2022: '站点在 10 月留下最早的归档记录，随后三个月快速搭起内容骨架。',
+  2023: '新增页面与修订数量都达到这段记录的最高点。',
+  2024: '新页面增速回落，站点进入相对平缓的维护期。',
+  2025: '完整年份中新增页面数量最少的一年。',
+  2026: '截至快照日期，新增页面数量重新回升。',
+};
+
+const kindLabels: Record<string, string> = {
+  page: '页面',
+  revision: '修订',
+  forum: '论坛',
+  chars: '内容',
+};
+---
+
+<BaseLayout
+  title="站点年轮 2022—2026 | R-The Backrooms 数据年鉴"
+  description="51 个月度切片、4 组趋势图、13 个数据里程碑与 5 个年度章节，回看 R-The Backrooms 同人创作站 2022—2026 年的成长。"
+>
+  <PageHero
+    index="01"
+    section="Timeline"
+    title="站点年轮"
+    lede="从 2022 年 10 月 7 日的第一条修订，到 2026 年 12 月 18 日。我们用 51 个月度切片，重新阅读这座站点的速度与停顿。"
+    asideLabel="月度序列"
+    asideValue="51"
+    asideUnit="个月"
+    asideNote="从最早的 2022.10 到快照所在的 2026.12。所有时间均已换算为北京时间。"
+  >
+    <nav class="year-jump" aria-label="按年份跳转">
+      {
+        years.map((year) => (
+          <a href={`#year-${year.year}`}>
+            <span>{year.year}</span>
+            {year.partial && <small>部分</small>}
+          </a>
+        ))
+      }
+    </nav>
+  </PageHero>
+
+  <section class="section section--tight timeline-charts">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">The shape of five years</p>
+          <h2 class="section-title">把 51 个月，<em>摊开来看</em></h2>
+          <p class="section-copy">
+            页面、修订、字符、人、讨论。每一条曲线都来自真实的编辑记录，而不是回忆。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <p>每张图都可以展开数据表；2022 与 2026 为部分年份。</p>
+        </div>
+      </div>
+
+      <div class="timeline-grid">
+        <Chart
+          id="monthly-rhythm"
+          className="timeline-chart-wide"
+          index="01 / Rhythm"
+          title="页面的增加，与修订的节奏"
+          insight={`新增页面最多的月份是 ${peakNewMonth.label}（${formatNumber(peakNewMonth.new_pages)} 页）；修订峰值出现在 ${peakRevisionMonth.label}（${formatNumber(peakRevisionMonth.revisions)} 次）。`}
+          option={monthlyOption}
+          table={monthlyTable}
+          height={390}
+          note="新增页面按每个页面的首次修订日期计算；修订为当月全部页面修订。"
+        />
+
+        <Chart
+          id="character-growth"
+          index="02 / Content"
+          title="正文规模：一条持续上升的曲线"
+          insight={`正文规模在 2023 年 12 月越过 500 万字符，快照时累计 ${compactNumber(yearbook.overview.headline.characters, 1)}字符。`}
+          option={charactersOption}
+          table={charactersTable}
+          height={370}
+          note="字符数来自当前修订的 Wiki 源码（含标记），不是去掉标记后的纯文本。"
+        />
+
+        <Chart
+          id="editor-pulse"
+          index="03 / People"
+          title="编辑者的脉搏"
+          insight={`${peakEditorMonth.label} 有 ${formatNumber(peakEditorMonth.active_editors)} 位活跃编辑，是月度峰值；首次出现的编辑者以 2022—2023 年最为集中。`}
+          option={editorsOption}
+          table={editorsTable}
+          height={370}
+          note="活跃编辑为当月至少提交过一次页面修订的作者；首次出现指其在当前归档中的第一次页面修订。"
+        />
+
+        <Chart
+          id="forum-pulse"
+          className="timeline-chart-wide"
+          index="04 / Conversation"
+          title="讨论的潮汐"
+          insight={`${peakPostMonth.label} 单月有 ${formatNumber(peakPostMonth.forum_posts)} 个帖子，是月度讨论峰值。`}
+          option={forumOption}
+          table={forumTable}
+          height={370}
+          note="主题按创建月份统计，帖子按发帖时间统计；论坛内容只保留渲染后的 HTML。"
+        />
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight milestones-section section-rule">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">Milestones</p>
+          <h2 class="section-title">站点留下的 <em>13 个刻度</em></h2>
+          <p class="section-copy">
+            从第一页，到第 1,000 个页面；从 1,000 次修订，到第 20,000 次修订。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <p>里程碑由时间线数据自动计算，全部基于本快照中可验证的记录。</p>
+        </div>
+      </div>
+
+      <ol class="milestone-list">
+        {
+          milestones.map((item) => (
+            <li class:list={['milestone', `milestone--${item.kind}`]}>
+              <time class="milestone__date" datetime={new Date(item.date * 1000).toISOString()}>{item.date_label}</time>
+              <span class="milestone__dot" aria-hidden="true"></span>
+              <div class="milestone__body">
+                <div class="milestone__meta">
+                  <span class="milestone__label">{item.label}</span>
+                  <span class="milestone__kind">{kindLabels[item.kind] || item.kind}</span>
+                </div>
+                <strong>{item.title}</strong>
+                {item.detail && <p>{item.detail}</p>}
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section class="section years-chapters section-rule">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-head__title">
+          <p class="eyebrow">Year by year</p>
+          <h2 class="section-title">五个年份，<em>五种速度</em></h2>
+          <p class="section-copy">
+            同一座站点，在不同的年份里有不同的呼吸。以下所有数字都来自当年度的真实记录。
+          </p>
+        </div>
+        <div class="section-head__aside">
+          <p>“年度编辑最多的页面”按当年度的修订次数计算；持续维护的索引页因此多年占据榜首。“年度编辑”同样按当年页面修订次数计算。</p>
+        </div>
+      </div>
+
+      <div class="year-chapters__list">
+        {
+          years.map((year) => (
+            <article class="year-chapter" id={`year-${year.year}`} aria-labelledby={`year-${year.year}-title`}>
+              <div class="year-chapter__side">
+                <div class="year-chapter__heading">
+                  <h3 id={`year-${year.year}-title`}>{year.year}</h3>
+                  <span class="year-chapter__period">
+                    {year.year === 2022 ? 'OCT — DEC' : year.year === 2026 ? 'JAN — DEC 18' : 'JAN — DEC'}
+                  </span>
+                  {year.partial && <span class="chip">部分年份</span>}
+                </div>
+                <p class="year-chapter__lead">{yearNotes[year.year]}</p>
+                <div class="year-chapter__total">
+                  <span>年末累计页面</span>
+                  <strong>{formatNumber(year.cumulative_pages)}</strong>
+                </div>
+              </div>
+
+              <div class="year-chapter__main">
+                <dl class="year-stats">
+                  <div>
+                    <dt>新增页面</dt>
+                    <dd>{formatNumber(year.new_pages)}</dd>
+                  </div>
+                  <div>
+                    <dt>页面修订</dt>
+                    <dd>{formatNumber(year.revisions)}</dd>
+                  </div>
+                  <div>
+                    <dt>活跃编辑</dt>
+                    <dd>{formatNumber(year.active_editors)}</dd>
+                  </div>
+                  <div>
+                    <dt>论坛帖子</dt>
+                    <dd>{formatNumber(year.forum_posts)}</dd>
+                  </div>
+                  <div>
+                    <dt>上传附件</dt>
+                    <dd>{formatNumber(year.files_uploaded)}</dd>
+                  </div>
+                  <div>
+                    <dt>累计正文字符</dt>
+                    <dd>{compactNumber(year.chars_end, 1)}</dd>
+                  </div>
+                </dl>
+
+                <div class="year-chapter__lower">
+                  <div class="year-chapter__bars">
+                    <YearBars
+                      year={year.year}
+                      months={months.filter((month) => month.year === year.year)}
+                      accent={year.year === 2026 ? '#8eaa18' : '#171a15'}
+                    />
+                  </div>
+
+                  <div class="year-highlights">
+                    {
+                      year.top_page && (
+                        <a class="year-highlight" href={url(`/pages/${year.top_page.page_id}/`)}>
+                          <span class="year-highlight__label">年度编辑最多的页面</span>
+                          <strong>{year.top_page.title}</strong>
+                          <span class="year-highlight__value">{formatNumber(year.top_page.count)} 次修订</span>
+                        </a>
+                      )
+                    }
+                    {
+                      year.top_editor && (
+                        <div class="year-highlight">
+                          <span class="year-highlight__label">年度编辑</span>
+                          <strong>{year.top_editor.name}</strong>
+                          <span class="year-highlight__value">{formatNumber(year.top_editor.count)} 次修订</span>
+                        </div>
+                      )
+                    }
+                    {
+                      year.top_thread && (
+                        <a class="year-highlight" href={`${SITE.siteUrl}/forum/t-${year.top_thread.id}`} target="_blank" rel="noreferrer">
+                          <span class="year-highlight__label">年度讨论帖</span>
+                          <strong>{year.top_thread.title}</strong>
+                          <span class="year-highlight__value">{formatNumber(year.top_thread.count)} 个帖子 · {year.top_thread.category}</span>
+                        </a>
+                      )
+                    }
+                  </div>
+                </div>
+              </div>
+            </article>
+          ))
+        }
+      </div>
+
+      <div class="section-tail">
+        <a class="arrow-link" href={url('/content/')}>继续看内容图谱</a>
+        <a class="arrow-link" href={url('/method/')}>读取口径与数据说明</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .year-jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.8rem;
+  }
+
+  .year-jump a {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    padding: 0.45rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
+    font-family: var(--font-serif);
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    transition: border-color 180ms ease, background 180ms ease;
+  }
+
+  .year-jump a:hover {
+    border-color: var(--line-strong);
+    background: var(--surface);
+  }
+
+  .year-jump small {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+    letter-spacing: 0.05em;
+  }
+
+  .timeline-charts {
+    padding-bottom: clamp(2.4rem, 5vw, 4rem);
+  }
+
+  .timeline-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .timeline-grid > :global(.timeline-chart-wide) {
+    grid-column: 1 / -1;
+  }
+
+  .timeline-grid :global(.chart-panel) {
+    height: 100%;
+  }
+
+  .milestones-section {
+    padding-bottom: clamp(2.6rem, 5vw, 4.4rem);
+  }
+
+  .milestone-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 2.8rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .milestone {
+    position: relative;
+    display: grid;
+    grid-template-columns: 6rem 1.25rem minmax(0, 1fr);
+    gap: 0.8rem;
+    padding: 1.15rem 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .milestone__date {
+    padding-top: 0.2rem;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.59rem;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .milestone__dot {
+    position: relative;
+    display: block;
+  }
+
+  .milestone__dot::before {
+    display: block;
+    width: 0.56rem;
+    height: 0.56rem;
+    margin-top: 0.38rem;
+    border-radius: 50%;
+    background: var(--ink);
+    box-shadow: 0 0 0 4px var(--paper);
+    content: "";
+  }
+
+  .milestone--revision .milestone__dot::before {
+    background: var(--orange);
+  }
+
+  .milestone--forum .milestone__dot::before {
+    background: var(--green);
+  }
+
+  .milestone--chars .milestone__dot::before {
+    background: var(--acid-deep);
+  }
+
+  .milestone__body {
+    min-width: 0;
+  }
+
+  .milestone__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.65rem;
+  }
+
+  .milestone__label {
+    font-size: 0.7rem;
+    font-weight: 650;
+    color: var(--ink-soft);
+  }
+
+  .milestone__kind {
+    padding: 0.12rem 0.32rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.47rem;
+    letter-spacing: 0.04em;
+  }
+
+  .milestone__body strong {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.95rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    line-height: 1.35;
+  }
+
+  .milestone__body p {
+    margin-top: 0.18rem;
+    color: var(--muted);
+    font-size: 0.68rem;
+    line-height: 1.55;
+  }
+
+  .years-chapters {
+    padding-top: clamp(2.4rem, 4.5vw, 3.6rem);
+  }
+
+  .year-chapters__list {
+    border-top: 1px solid var(--line-strong);
+  }
+
+  .year-chapter {
+    display: grid;
+    grid-template-columns: minmax(160px, 0.28fr) minmax(0, 1fr);
+    gap: clamp(1.5rem, 5vw, 5rem);
+    padding-block: clamp(2rem, 4.2vw, 3.5rem);
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: 5.2rem;
+  }
+
+  .year-chapter__side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .year-chapter__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 0.85rem;
+  }
+
+  .year-chapter__heading h3 {
+    font-family: var(--font-serif);
+    font-size: clamp(4rem, 7vw, 6.75rem);
+    font-weight: 450;
+    letter-spacing: -0.065em;
+    line-height: 0.78;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .year-chapter__period {
+    writing-mode: vertical-rl;
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.49rem;
+    letter-spacing: 0.08em;
+    line-height: 1;
+  }
+
+  .year-chapter__heading .chip {
+    align-self: flex-start;
+    margin-top: 0.2rem;
+    padding: 0.18rem 0.38rem;
+    font-family: var(--font-mono);
+    font-size: 0.47rem;
+  }
+
+  .year-chapter__lead {
+    max-width: 24ch;
+    margin-top: 1.5rem;
+    color: var(--muted);
+    font-size: 0.73rem;
+    line-height: 1.75;
+  }
+
+  .year-chapter__total {
+    margin-top: 1.8rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--line);
+    width: 100%;
+  }
+
+  .year-chapter__total span {
+    display: block;
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    letter-spacing: 0.04em;
+  }
+
+  .year-chapter__total strong {
+    display: block;
+    margin-top: 0.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+
+  .year-chapter__main {
+    min-width: 0;
+  }
+
+  .year-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem 1.4rem;
+    margin: 0;
+  }
+
+  .year-stats dt {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.51rem;
+    letter-spacing: 0.03em;
+  }
+
+  .year-stats dd {
+    margin: 0.36rem 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(1.45rem, 2.5vw, 2rem);
+    line-height: 0.92;
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .year-chapter__lower {
+    display: grid;
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+    gap: 1.8rem;
+    align-items: end;
+    margin-top: 1.8rem;
+  }
+
+  .year-chapter__bars {
+    min-width: 0;
+  }
+
+  .year-highlights {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  .year-highlight {
+    display: flex;
+    min-height: 6.3rem;
+    flex-direction: column;
+    padding: 0.75rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: rgba(255, 253, 247, 0.38);
+    transition: border-color 160ms ease, background 160ms ease;
+  }
+
+  a.year-highlight:hover {
+    border-color: var(--line-strong);
+    background: var(--surface);
+  }
+
+  .year-highlight__label {
+    color: var(--muted-light);
+    font-family: var(--font-mono);
+    font-size: 0.47rem;
+    letter-spacing: 0.03em;
+    line-height: 1.3;
+  }
+
+  .year-highlight strong {
+    display: -webkit-box;
+    margin-top: 0.35rem;
+    overflow: hidden;
+    font-size: 0.76rem;
+    font-weight: 650;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .year-highlight__value {
+    margin-top: auto;
+    padding-top: 0.4rem;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.49rem;
+    line-height: 1.4;
+  }
+
+  .section-tail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem 2.5rem;
+    margin-top: 2rem;
+    padding-top: 1rem;
+  }
+
+  @media (max-width: 1000px) {
+    .year-chapter {
+      grid-template-columns: minmax(130px, 0.22fr) minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+
+    .year-chapter__lower {
+      grid-template-columns: 1fr;
+      gap: 1.2rem;
+    }
+  }
+
+  @media (max-width: 800px) {
+    .timeline-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .milestone-list {
+      grid-template-columns: 1fr;
+    }
+
+    .year-chapter {
+      grid-template-columns: 1fr;
+      gap: 1.4rem;
+    }
+
+    .year-chapter__side {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 1.2rem;
+      align-items: end;
+    }
+
+    .year-chapter__lead {
+      max-width: none;
+      margin-top: 0;
+    }
+
+    .year-chapter__total {
+      grid-column: 1 / -1;
+      margin-top: 0;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .year-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .year-highlights {
+      grid-template-columns: 1fr;
+    }
+
+    .year-chapter__side {
+      display: flex;
+      align-items: flex-start;
+    }
+
+    .year-chapter__lead {
+      margin-top: 1.4rem;
+    }
+
+    .milestone {
+      grid-template-columns: 4.7rem 1rem minmax(0, 1fr);
+      gap: 0.5rem;
+    }
+  }
+</style>
