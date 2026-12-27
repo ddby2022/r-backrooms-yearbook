@@ -17,7 +17,7 @@ const coverage = quality.page_archives
 
 <BaseLayout
   title="数据说明 | R-The Backrooms 数据年鉴"
-  description="这份数据年鉴的来源、统计口径、覆盖范围、已知缺口、隐私边界与可下载数据。"
+  description="关于这份年鉴"
 >
   <PageHero
     index="07"
@@ -53,7 +53,7 @@ const coverage = quality.page_archives
         <div class="method-copy">
           <p>
             数据来自对 Wikidot 站点 <a class="text-link" href={SITE.siteUrl} target="_blank" rel="noreferrer">r-backrooms-wiki-cn.wikidot.com</a>
-            的一次全站归档。它不是 Wikidot 官方后台生成的站点备份，而是第三方 wikit 工具生成的 WikiComma 兼容格式；页面历史、投票、论坛、用户资料与附件一起被保留下来。
+            的一次全站归档。
           </p>
           <p>
             页面归档包含每个页面从创建到快照时点的修订文本；论坛只保留 Wikidot 渲染后的 HTML，没有原始论坛 Wiki 源码；附件只保留当前版本。所有时间都换算为北京时间呈现。
@@ -133,13 +133,6 @@ const coverage = quality.page_archives
         </div>
         <div class="audit-card audit-card--warn">
           <span class="audit-card__status">GAP</span>
-          <h3>一个待补页面</h3>
-          <p>
-            <code>{quality.pending_pages[0]}</code> 没有任何页面元数据、sitemap 条目或内容归档；截至说明撰写时，线上页面仍可访问。
-          </p>
-        </div>
-        <div class="audit-card audit-card--warn">
-          <span class="audit-card__status">GAP</span>
           <h3>用户资料</h3>
           <p>{formatNumber(community.profiles)} 份用户资料覆盖 {formatNumber(community.referenced_users)} 个活动用户 ID；仍有 {formatNumber(community.missing_profiles)} 个 ID 没有资料。</p>
         </div>
@@ -152,11 +145,6 @@ const coverage = quality.page_archives
           <span class="audit-card__status">NOTE</span>
           <h3>跨站依赖</h3>
           <p>{formatNumber(includes.external)} 次 include 指向 {formatNumber(includes.external_sites)} 个其他 Wikidot 站点、{formatNumber(includes.external_targets)} 个不同目标。它们不在这份备份里。</p>
-        </div>
-        <div class="audit-card audit-card--warn">
-          <span class="audit-card__status">NOTE</span>
-          <h3>重复文件</h3>
-          <p>{formatNumber(media.totals.duplicate_groups)} 组内容相同的文件，共 {formatNumber(media.totals.duplicate_files)} 个，重复占用 {formatNumber(media.totals.duplicate_waste)} 字节。</p>
         </div>
       </div>
     </div>
@@ -191,11 +179,6 @@ const coverage = quality.page_archives
           <p class="section-copy">所有公开数据都是静态 JSON，不包含 Cookie 与用户隐私字段。</p>
         </div>
         <div class="downloads__actions">
-          <a class="download-card" href={url('/data/yearbook.json')} download>
-            <span>完整年鉴数据</span>
-            <strong>yearbook.json</strong>
-            <em>站点、时间线、内容、社区、论坛与附件</em>
-          </a>
           <a class="download-card" href={url('/data/pages-index.json')} download>
             <span>页面索引</span>
             <strong>pages-index.json</strong>
