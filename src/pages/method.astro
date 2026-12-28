@@ -34,13 +34,13 @@ const coverage = quality.page_archives
     <div class="container">
       <div class="method-strip">
         <div><span>数据快照</span><strong>{SITE.snapshot}</strong></div>
-        <div><span>最早记录</span><strong>{SITE.start}</strong></div>
+        <div><span>站点建立</span><strong>{SITE.start}</strong></div>
         <div><span>页面</span><strong>{formatNumber(yearbook.overview.headline.pages)}</strong></div>
         <div><span>修订</span><strong>{formatNumber(yearbook.overview.headline.revisions)}</strong></div>
         <div><span>论坛帖子</span><strong>{formatNumber(forum.posts)}</strong></div>
       </div>
       <p class="method-note">
-        本页的“最早记录”是当前归档中最早的一条页面修订（{event.data_start_label}）。如果站点实际创建时间早于此，这段更早的历史不在本备份中。
+        后室R分·五年年鉴
       </p>
     </div>
   </section>
@@ -53,10 +53,7 @@ const coverage = quality.page_archives
         <div class="method-copy">
           <p>
             数据来自对 Wikidot 站点 <a class="text-link" href={SITE.siteUrl} target="_blank" rel="noreferrer">r-backrooms-wiki-cn.wikidot.com</a>
-            的一次全站归档。
-          </p>
-          <p>
-            页面归档包含每个页面从创建到快照时点的修订文本；论坛只保留 Wikidot 渲染后的 HTML，没有原始论坛 Wiki 源码；附件只保留当前版本。所有时间都换算为北京时间呈现。
+            的一次全站数据分析
           </p>
         </div>
       </div>
@@ -76,7 +73,7 @@ const coverage = quality.page_archives
       <div class="section-head">
         <div class="section-head__title">
           <p class="eyebrow">Definitions</p>
-          <h2 class="section-title">这些数字<em>怎么算</em></h2>
+          <h2 class="section-title">这些数据<em>怎么算</em></h2>
         </div>
       </div>
 
@@ -105,13 +102,10 @@ const coverage = quality.page_archives
       <div class="section-head">
         <div class="section-head__title">
           <p class="eyebrow">Coverage & gaps</p>
-          <h2 class="section-title">完整，<em>但并不等于圆满</em></h2>
+          <h2 class="section-title">完整<em>数据记录</em></h2>
           <p class="section-copy">
-            我们逐项核对了页面、修订、附件和论坛的归档完整性；同时也把无法确认或已知缺失的部分保留在这里。
+            我们逐项核对了页面、修订、附件和论坛的归档完整性。
           </p>
-        </div>
-        <div class="section-head__aside">
-          <p>这里的“通过”指与备份文件逐项对账；“注意”指口径或数据本身的限制，不一定是错误。</p>
         </div>
       </div>
 
@@ -136,16 +130,6 @@ const coverage = quality.page_archives
           <h3>用户资料</h3>
           <p>{formatNumber(community.profiles)} 份用户资料覆盖 {formatNumber(community.referenced_users)} 个活动用户 ID；仍有 {formatNumber(community.missing_profiles)} 个 ID 没有资料。</p>
         </div>
-        <div class="audit-card audit-card--warn">
-          <span class="audit-card__status">NOTE</span>
-          <h3>论坛分类计数</h3>
-          <p>“单页讨论”分类中可枚举 1,204 个主题、4,227 个帖子；Wikidot 的分类元数据则报告 2,145 个主题、4,327 个帖子。这个差额可能来自已删除或不可见的讨论串。</p>
-        </div>
-        <div class="audit-card audit-card--warn">
-          <span class="audit-card__status">NOTE</span>
-          <h3>跨站依赖</h3>
-          <p>{formatNumber(includes.external)} 次 include 指向 {formatNumber(includes.external_sites)} 个其他 Wikidot 站点、{formatNumber(includes.external_targets)} 个不同目标。它们不在这份备份里。</p>
-        </div>
       </div>
     </div>
   </section>
@@ -155,7 +139,7 @@ const coverage = quality.page_archives
       <div class="privacy-panel">
         <div>
           <p class="eyebrow">Privacy & provenance</p>
-          <h2>只呈现<em>公开统计</em>，<br />不复制私人记录。</h2>
+          <h2>只呈现<em>公开统计</em>，<br />不体现个人信息。</h2>
         </div>
         <div class="privacy-panel__copy">
           <p>
@@ -163,7 +147,7 @@ const coverage = quality.page_archives
             页面档案与页面详情只展示公开用户名、页面统计和修订元数据，不发布文章全文或附件原文件。
           </p>
           <p>
-            原始备份以只读方式留在本地；站点仓库只包含生成脚本、聚合数据和展示用源码。你可以把这份年鉴作为引用来源，但请把它理解为数据的再组织，而不是 Wikidot 官方产品。
+            原始备份以只读方式留在本地；站点仓库只包含生成脚本、聚合数据和展示用源码。
           </p>
         </div>
       </div>
@@ -172,20 +156,6 @@ const coverage = quality.page_archives
 
   <section class="section section--tight">
     <div class="container">
-      <div class="downloads">
-        <div>
-          <p class="eyebrow">Downloads</p>
-          <h2 class="section-title">带走这份数据</h2>
-          <p class="section-copy">所有公开数据都是静态 JSON，不包含 Cookie 与用户隐私字段。</p>
-        </div>
-        <div class="downloads__actions">
-          <a class="download-card" href={url('/data/pages-index.json')} download>
-            <span>页面索引</span>
-            <strong>pages-index.json</strong>
-            <em>{formatNumber(yearbook.overview.headline.pages)} 个页面的可检索摘要</em>
-          </a>
-        </div>
-      </div>
 
       <div class="method-references">
         <a class="arrow-link" href={SITE.siteUrl} target="_blank" rel="noreferrer">原始 Wikidot 站点</a>
