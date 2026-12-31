@@ -218,7 +218,7 @@ const kindLabels: Record<string, string> = {
     index="01"
     section="Timeline"
     title="站点年轮"
-    lede="从 2022 年 10 月 7 日的第一条修订，到 2026 年 12 月 18 日。我们用 51 个月度切片，重新阅读这座站点的速度与停顿。"
+    lede="从 2022 年 10 月 7 日的第一条修订，到 2026 年 12 月 18 日。"
     asideLabel="月度序列"
     asideValue="51"
     asideUnit="个月"
@@ -241,9 +241,9 @@ const kindLabels: Record<string, string> = {
       <div class="section-head">
         <div class="section-head__title">
           <p class="eyebrow">The shape of five years</p>
-          <h2 class="section-title">把 51 个月，<em>摊开来看</em></h2>
+          <h2 class="section-title">51 个月<em>4年</em></h2>
           <p class="section-copy">
-            页面、修订、字符、人、讨论。每一条曲线都来自真实的编辑记录，而不是回忆。
+            数据集合
           </p>
         </div>
         <div class="section-head__aside">
@@ -256,7 +256,7 @@ const kindLabels: Record<string, string> = {
           id="monthly-rhythm"
           className="timeline-chart-wide"
           index="01 / Rhythm"
-          title="页面的增加，与修订的节奏"
+          title="页面的增加与修订"
           insight={`新增页面最多的月份是 ${peakNewMonth.label}（${formatNumber(peakNewMonth.new_pages)} 页）；修订峰值出现在 ${peakRevisionMonth.label}（${formatNumber(peakRevisionMonth.revisions)} 次）。`}
           option={monthlyOption}
           table={monthlyTable}
@@ -267,35 +267,35 @@ const kindLabels: Record<string, string> = {
         <Chart
           id="character-growth"
           index="02 / Content"
-          title="正文规模：一条持续上升的曲线"
-          insight={`正文规模在 2023 年 12 月越过 500 万字符，快照时累计 ${compactNumber(yearbook.overview.headline.characters, 1)}字符。`}
+          title="正文规模"
+          insight={`正文规模在 2023 年 12 月越过 500 万字符，累计 ${compactNumber(yearbook.overview.headline.characters, 1)}字符。`}
           option={charactersOption}
           table={charactersTable}
           height={370}
-          note="字符数来自当前修订的 Wiki 源码（含标记），不是去掉标记后的纯文本。"
+          note="字符数来自当前修订的 Wiki 源码（含标记）"
         />
 
         <Chart
           id="editor-pulse"
           index="03 / People"
-          title="编辑者的脉搏"
+          title="编辑者"
           insight={`${peakEditorMonth.label} 有 ${formatNumber(peakEditorMonth.active_editors)} 位活跃编辑，是月度峰值；首次出现的编辑者以 2022—2023 年最为集中。`}
           option={editorsOption}
           table={editorsTable}
           height={370}
-          note="活跃编辑为当月至少提交过一次页面修订的作者；首次出现指其在当前归档中的第一次页面修订。"
+          note="活跃编辑为当月至少提交过一次页面修订的作者；首次出现指其第一次页面修订。"
         />
 
         <Chart
           id="forum-pulse"
           className="timeline-chart-wide"
           index="04 / Conversation"
-          title="讨论的潮汐"
+          title="讨论"
           insight={`${peakPostMonth.label} 单月有 ${formatNumber(peakPostMonth.forum_posts)} 个帖子，是月度讨论峰值。`}
           option={forumOption}
           table={forumTable}
           height={370}
-          note="主题按创建月份统计，帖子按发帖时间统计；论坛内容只保留渲染后的 HTML。"
+          note="主题按创建月份统计，帖子按发帖时间统计。"
         />
       </div>
     </div>
@@ -312,7 +312,7 @@ const kindLabels: Record<string, string> = {
           </p>
         </div>
         <div class="section-head__aside">
-          <p>里程碑由时间线数据自动计算，全部基于本快照中可验证的记录。</p>
+          <p>里程碑</p>
         </div>
       </div>
 
@@ -344,11 +344,11 @@ const kindLabels: Record<string, string> = {
           <p class="eyebrow">Year by year</p>
           <h2 class="section-title">五个年份，<em>五种速度</em></h2>
           <p class="section-copy">
-            同一座站点，在不同的年份里有不同的呼吸。以下所有数字都来自当年度的真实记录。
+            同一座站点，在不同的年份里有不同的速度。
           </p>
         </div>
         <div class="section-head__aside">
-          <p>“年度编辑最多的页面”按当年度的修订次数计算；持续维护的索引页因此多年占据榜首。“年度编辑”同样按当年页面修订次数计算。</p>
+          <p>“年度编辑最多的页面”按当年度的修订次数计算。</p>
         </div>
       </div>
 
